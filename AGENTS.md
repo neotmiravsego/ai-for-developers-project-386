@@ -1,0 +1,28 @@
+# AGENTS.md
+
+«Календарь звонков»: Go-бэкенд в `backend/`, React + TypeScript + Vite во `frontend/`. Инструменты и задачи — mise (`mise.toml`), ручной запуск — `README.md`.
+
+## Команды
+
+- `mise install` — Go 1.24.13, Node 22.24.0, golangci-lint 2.16.0 и зависимости (postinstall-хук).
+- `mise run check` — все проверки: формат, линтеры, тесты, production-сборка. Это же выполняет CI.
+- `mise run lint:backend`, `mise run lint:frontend`, `mise run test:backend` — по отдельности.
+- `mise run format:fix` — gofmt и Prettier.
+- `mise run hooks:install` — git pre-commit хук (в репозитории не хранится).
+- `mise daemons start|stop` — бэкенд на `:8080`, фронтенд на `:5173`.
+- Один тест: `cd backend && go test -run TestHealthEndpoint ./internal/httpapi`. Из корня `go test ./...` не работает — там нет `go.mod`.
+- Отдельного typecheck нет: `npm run build` включает `tsc -b`.
+
+## Устройство
+
+- `backend/` — отдельный Go-модуль. `cmd/server/main.go` — entrypoint (порт из `PORT`, по умолчанию 8080); `internal/httpapi/router.go` — `NewRouter()`, единственное место регистрации маршрутов; `internal/httpapi/health.go` — `GET /api/health`; тест поднимает `httptest.NewServer(NewRouter())`, запущенный сервер ему не нужен.
+- `frontend/` — Vite 8 и React 19; dev-сервер на 5173 проксирует `/api` на `http://localhost:8080`. SDK пока нет: `src/App.tsx` вызывает относительный `/api/health` через `fetch`.
+
+## Правила
+
+- Коммиты — Conventional Commits: `type(scope): описание`, например `feat(backend): add health endpoint`, `chore: pin tool versions`, `docs: update README`. Типы: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`.
+- Маршруты регистрируются паттерном с методом (Go 1.22+): `mux.HandleFunc("GET /api/health", ...)`; новый маршрут — в `NewRouter()`.
+- Неиспользуемый `*http.Request` — `_`, комментарий пакета обязателен (включая `package main`) — этого требует revive.
+- `.github/workflows/hexlet-check.yml` не редактировать; проверки добавлять в задачи mise, а не в `checks.yml`.
+- `golangci-lint` — бинарник из mise; `go run ...@v2.16.0` тянет Go ≥1.26.
+- CORS нет: фронтенд обращается только по относительному `/api`.
