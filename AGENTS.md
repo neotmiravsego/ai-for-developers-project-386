@@ -26,3 +26,17 @@
 - `.github/workflows/hexlet-check.yml` не редактировать; проверки добавлять в задачи mise, а не в `checks.yml`.
 - `golangci-lint` — бинарник из mise; `go run ...@v2.16.0` тянет Go ≥1.26.
 - CORS нет: фронтенд обращается только по относительному `/api`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in the GitHub Issues of `neotmiravsego/ai-for-developers-project-386`; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
