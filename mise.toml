@@ -1,0 +1,89 @@
+# mise: tool versions, tasks, hooks and background processes.
+# Docs: https://mise.jdx.dev
+
+[settings]
+# Needed for the experimental [daemons] section below.
+experimental = true
+
+[tools]
+go = "1.24.13"
+node = "22.24.0"
+golangci-lint = "2.16.0"
+
+# Install project dependencies after `mise install`.
+[hooks]
+postinstall = "mise run install"
+
+[tasks.install]
+description = "Install backend and frontend dependencies"
+run = "cd frontend && npm ci && cd ../backend && go mod download"
+
+[tasks."lint:backend"]
+description = "Lint Go code with golangci-lint"
+run = "cd backend && golangci-lint run ./..."
+
+[tasks."lint:frontend"]
+description = "Lint TypeScript/React code with oxlint"
+run = "cd frontend && npm run lint"
+
+[tasks."format:check:backend"]
+description = "Check Go formatting with gofmt"
+run = '''
+cd backend
+files=$(gofmt -l .)
+if [ -n "$files" ]; then
+  echo "gofmt needed for:"
+  echo "$files"
+  exit 1
+fi
+'''
+
+[tasks."format:check:frontend"]
+description = "Check frontend formatting with Prettier"
+run = "cd frontend && npm run format:check"
+
+[tasks."format:check"]
+description = "Check formatting across the project"
+depends = ["format:check:backend", "format:check:frontend"]
+
+[tasks."format:fix:backend"]
+description = "Format Go code with gofmt"
+run = "cd backend && gofmt -w ."
+
+[tasks."format:fix:frontend"]
+description = "Format frontend code with Prettier"
+run = "cd frontend && npm run format"
+
+[tasks."format:fix"]
+description = "Fix formatting across the project"
+depends = ["format:fix:backend", "format:fix:frontend"]
+
+[tasks."test:backend"]
+description = "Run backend tests"
+run = "cd backend && go test ./..."
+
+[tasks."build:frontend"]
+description = "Type-check and build frontend for production"
+run = "cd frontend && npm run build"
+
+[tasks.check]
+description = "Run all checks: lint, format, tests and production build"
+depends = ["pre-commit", "test:backend", "build:frontend"]
+
+[tasks.pre-commit]
+description = "Fast checks for the git pre-commit hook"
+depends = ["format:check", "lint:backend", "lint:frontend"]
+
+[tasks."hooks:install"]
+description = "Install the git pre-commit hook"
+run = "mise generate git-pre-commit --write --task=pre-commit"
+
+# Background processes: `mise daemons start` / `mise daemons stop`.
+# Requires pitchfork, which mise installs on first start.
+[daemons.backend]
+run = "cd backend && go run ./cmd/server"
+port = 8080
+
+[daemons.frontend]
+run = "cd frontend && npm run dev"
+port = 5173
