@@ -16,7 +16,7 @@
 ## Устройство
 
 - `backend/` — отдельный Go-модуль. `cmd/server/main.go` — entrypoint (порт из `PORT`, по умолчанию 8080); `internal/httpapi/router.go` — `NewRouter()`, единственное место регистрации маршрутов; `internal/httpapi/health.go` — `GET /api/health`; тест поднимает `httptest.NewServer(NewRouter())`, запущенный сервер ему не нужен.
-- `frontend/` — Vite 8 и React 19; dev-сервер на 5173 проксирует `/api` на `http://localhost:8080`. SDK пока нет: `src/App.tsx` вызывает относительный `/api/health` через `fetch`.
+- `frontend/` — Vite 8, React 19 и `react-router` 8; dev-сервер на 5173 проксирует `/api` на `http://localhost:8080`. Маршруты объявлены в `src/App.tsx`: `/` — лендинг, `/book` — запись, `/owner` — панель владельца, остальное — 404; общий макет — `src/AppLayout.tsx`, страницы — `src/pages/`. SDK пока нет: запросы к API пишутся руками.
 
 ## Правила
 
@@ -26,3 +26,17 @@
 - `.github/workflows/hexlet-check.yml` не редактировать; проверки добавлять в задачи mise, а не в `checks.yml`.
 - `golangci-lint` — бинарник из mise; `go run ...@v2.16.0` тянет Go ≥1.26.
 - CORS нет: фронтенд обращается только по относительному `/api`.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in the GitHub Issues of `neotmiravsego/ai-for-developers-project-386`; use the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` plus `docs/adr/` at the repo root. See `docs/agents/domain.md`.
