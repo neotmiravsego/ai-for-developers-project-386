@@ -36,11 +36,10 @@ model CreateMeetingTypeRequest {
   @pattern("^[a-z0-9]+(?:-[a-z0-9]+)*$")
   id: string;
 
-  @minLength(1)
-  @maxLength(80)
+  @doc("After trimming, 1–80 Unicode code points.")
   name: string;
 
-  @maxLength(500)
+  @doc("After trimming, up to 500 Unicode code points; omitted or null becomes an empty string.")
   description?: string | null;
 
   @minValue(15)

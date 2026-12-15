@@ -25,7 +25,11 @@ func run() error {
 		return fmt.Errorf("load schedule configuration: %w", err)
 	}
 
-	db, err := storage.OpenSQLite(databasePath())
+	path, err := databasePath()
+	if err != nil {
+		return err
+	}
+	db, err := storage.OpenSQLite(path)
 	if err != nil {
 		return fmt.Errorf("initialize database: %w", err)
 	}
@@ -48,9 +52,13 @@ func port() string {
 	return "8080"
 }
 
-func databasePath() string {
-	if value := os.Getenv("DB_PATH"); value != "" {
-		return value
+func databasePath() (string, error) {
+	value, present := os.LookupEnv("DB_PATH")
+	if !present {
+		return "data/calendar.db", nil
 	}
-	return "data/calendar.db"
+	if value == "" {
+		return "", fmt.Errorf("DB_PATH must not be empty")
+	}
+	return value, nil
 }

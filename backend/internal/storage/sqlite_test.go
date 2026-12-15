@@ -75,6 +75,7 @@ func TestMeetingTypeSchemaConstraintsAndConnectionPragmas(t *testing.T) {
 	db, _ := openCatalog(t)
 
 	for _, query := range []string{
+		`INSERT INTO meeting_types (id, name, description, duration_minutes, created_at) VALUES ('fractional', 'Fractional', '', 30.5, '2026-01-01T10:00:00Z')`,
 		`INSERT INTO meeting_types (id, name, description, duration_minutes, created_at) VALUES ('short', 'Short', '', 14, '2026-01-01T10:00:00Z')`,
 		`INSERT INTO meeting_types (id, name, description, duration_minutes, created_at) VALUES ('null-description', 'Null', NULL, 30, '2026-01-01T10:00:00Z')`,
 	} {
@@ -99,5 +100,34 @@ func TestMeetingTypeSchemaConstraintsAndConnectionPragmas(t *testing.T) {
 	}
 	if journalMode != "delete" {
 		t.Errorf("journal_mode = %q, want delete", journalMode)
+	}
+}
+
+func TestReopenProtectsLegacyCatalogFromFractionalDurations(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "calendar.db")
+	legacy, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = legacy.Close() }()
+	if _, err := legacy.Exec(`CREATE TABLE meeting_types (
+		id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL,
+		duration_minutes INTEGER NOT NULL CHECK (duration_minutes BETWEEN 15 AND 480 AND duration_minutes % 15 = 0),
+		created_at TEXT NOT NULL
+	);
+	INSERT INTO meeting_types VALUES ('keep','Keep','',30,'2026-01-01T10:00:00Z');`); err != nil {
+		t.Fatal(err)
+	}
+	if err := legacy.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db := openBookingDB(t, path)
+	for _, query := range []string{
+		`INSERT INTO meeting_types VALUES ('new','New','',30.5,'2026-01-01T10:00:00Z')`,
+		`UPDATE meeting_types SET duration_minutes = 30.5 WHERE id = 'keep'`,
+	} {
+		if _, err := db.Exec(query); err == nil {
+			t.Errorf("legacy catalog accepted a fractional duration: %s", query)
+		}
 	}
 }

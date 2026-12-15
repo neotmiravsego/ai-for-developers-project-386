@@ -64,6 +64,7 @@ func TestCreateBookingRequestValidation(t *testing.T) {
 		{"extra tokens", `{} null`, 400, "invalid_json", nil},
 		{"wrong start JSON type", `{"meetingTypeId":"intro","start":1}`, 400, "invalid_json", nil},
 		{"wrong ID JSON type", `{"meetingTypeId":true,"start":"2026-12-14T10:00:00Z"}`, 400, "invalid_json", nil},
+		{"case variants are unknown", `{"MeetingTypeId":"intro","Start":"2026-12-14T10:00:00Z"}`, 422, "validation_failed", []string{"meetingTypeId", "start"}},
 		{"missing", `{}`, 422, "validation_failed", []string{"start", "meetingTypeId"}},
 		{"null fields", `{"meetingTypeId":null,"start":null}`, 422, "validation_failed", []string{"start", "meetingTypeId"}},
 		{"empty fields", `{"meetingTypeId":"","start":""}`, 422, "validation_failed", []string{"start", "meetingTypeId"}},

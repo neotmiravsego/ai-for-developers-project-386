@@ -34,6 +34,21 @@ test.describe('owner meeting type creation', () => {
     await expect(page.getByText('Короткий звонок')).toBeVisible()
     await expect(page.getByText('30 минут')).toBeVisible()
   })
+
+  test('accepts padded text at the Unicode code-point limits', async ({
+    page,
+  }) => {
+    const name = '😀'.repeat(80)
+    const description = '🚀'.repeat(500)
+    await page.goto('/owner')
+    await page.getByLabel('Идентификатор').fill('unicode')
+    await page.getByLabel('Название').fill(` ${name} `)
+    await page.getByLabel('Описание').fill(` ${description} `)
+    await page.getByRole('button', { name: 'Создать тип встречи' }).click()
+    await expect(page.getByText('Тип встречи создан')).toBeVisible()
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+    await expect(page.getByText(description, { exact: true })).toBeVisible()
+  })
 })
 
 test.describe('owner meeting type conflict', () => {

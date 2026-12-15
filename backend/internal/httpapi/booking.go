@@ -33,7 +33,7 @@ func (h *operationHandler) CreateBooking(ctx context.Context, request api.Create
 		return bookingValidationError(fields), nil
 	}
 	if h.bookings == nil {
-		return nil, errCatalogUnavailable
+		return nil, errRepositoryUnavailable
 	}
 	// Do not let a nonzero fraction truncated by time.Parse land on the grid.
 	if start.Nanosecond() == 0 && strings.Trim(parts[1], ".0") != "" {

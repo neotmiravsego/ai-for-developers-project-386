@@ -29,15 +29,11 @@ function copyProjectInputs() {
     cpSync(join(root, directory), join(temporaryRoot, directory), {
       recursive: true,
       filter: (source) =>
+        !generatedPaths.includes(relative(root, source).split(sep).join('/')) &&
         !source.includes(`${sep}node_modules`) &&
         !source.includes(`${sep}data${sep}`),
     })
   }
-  cpSync(
-    join(root, 'frontend/src/api/generated'),
-    join(temporaryRoot, 'frontend/src/api/generated'),
-    { recursive: true },
-  )
   symlinkSync(
     join(root, 'contract/node_modules'),
     join(temporaryRoot, 'contract/node_modules'),

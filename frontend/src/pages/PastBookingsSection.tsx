@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getPastBookings } from '../api/client'
 import type { PastBookingList } from '../api/generated'
+import { formatBookingEndpoint } from './bookingTime'
 
 type HistoryState =
   | { status: 'loading' | 'error' }
@@ -9,10 +10,6 @@ type HistoryState =
       page: PastBookingList
       more: 'idle' | 'loading' | 'error'
     }
-
-function bookingTime(value: string) {
-  return `${value.slice(0, 10)} ${value.slice(11, 16)} UTC${value.slice(19)}`
-}
 
 export function PastBookingsSection() {
   const [history, setHistory] = useState<HistoryState>({ status: 'loading' })
@@ -87,9 +84,13 @@ export function PastBookingsSection() {
                 <li className="meeting-card" key={item.id}>
                   <h3>{item.meetingType.name}</h3>
                   <p>
-                    <time dateTime={item.start}>{bookingTime(item.start)}</time>
+                    <time dateTime={item.start}>
+                      {formatBookingEndpoint(item.start)}
+                    </time>
                     {' — '}
-                    <time dateTime={item.end}>{bookingTime(item.end)}</time>
+                    <time dateTime={item.end}>
+                      {formatBookingEndpoint(item.end)}
+                    </time>
                   </p>
                 </li>
               ))}

@@ -41,7 +41,13 @@ export type CreateBookingRequest = {
 
 export type CreateMeetingTypeRequest = {
     id: string;
+    /**
+     * After trimming, 1–80 Unicode code points.
+     */
     name: string;
+    /**
+     * After trimming, up to 500 Unicode code points; omitted or null becomes an empty string.
+     */
     description?: string | null;
     durationMinutes: number;
 };

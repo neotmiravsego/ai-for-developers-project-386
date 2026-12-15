@@ -8,7 +8,7 @@ import (
 
 func (h *operationHandler) ListUpcomingBookings(ctx context.Context, _ api.ListUpcomingBookingsRequestObject) (api.ListUpcomingBookingsResponseObject, error) {
 	if h.bookings == nil {
-		return nil, errCatalogUnavailable
+		return nil, errRepositoryUnavailable
 	}
 	items, err := h.bookings.ListUpcomingBookings(ctx, h.now())
 	if err != nil {

@@ -18,9 +18,9 @@ func (h *operationHandler) ListPastBookings(ctx context.Context, request api.Lis
 	}
 	var cursor *domain.BookingCursor
 	if request.Params.Cursor != nil {
-		key, err := domain.DecodeBookingCursor(*request.Params.Cursor)
+		key, err := decodeBookingCursor(*request.Params.Cursor)
 		switch {
-		case errors.Is(err, domain.ErrInvalidBookingCursor):
+		case errors.Is(err, errInvalidBookingCursor):
 			return api.ListPastBookings400JSONResponse(pastQueryError("cursor")), nil
 		case err != nil:
 			return nil, err
@@ -28,7 +28,7 @@ func (h *operationHandler) ListPastBookings(ctx context.Context, request api.Lis
 		cursor = &key
 	}
 	if h.bookings == nil {
-		return nil, errCatalogUnavailable
+		return nil, errRepositoryUnavailable
 	}
 	items, next, err := h.bookings.ListPastBookings(ctx, h.now(), limit, cursor)
 	if err != nil {
@@ -39,7 +39,7 @@ func (h *operationHandler) ListPastBookings(ctx context.Context, request api.Lis
 		response.Items = append(response.Items, transportBooking(item, h.schedule.Timezone))
 	}
 	if next != nil {
-		encoded := next.Encode()
+		encoded := encodeBookingCursor(*next)
 		response.NextCursor = &encoded
 	}
 	return response, nil

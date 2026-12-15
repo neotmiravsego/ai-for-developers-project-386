@@ -59,13 +59,13 @@ go run ./cmd/server
 | `WORK_DAYS` | `mon,tue,wed,thu,fri` | Уникальные токены `mon..sun` через запятую |
 | `VITE_API_TARGET` | `http://localhost:8080` | Цель proxy `/api` у Vite; нужна только для изолированных запусков |
 
-Конфигурация расписания читается и валидируется до открытия БД и прослушивания порта. Отсутствующая переменная получает значение по умолчанию; явно пустая или некорректная останавливает запуск с именем переменной и причиной. Рабочая БД не заполняется демоданными. Фронтенд обращается к относительному `/api`, CORS не требуется.
+`DB_PATH` и конфигурация расписания читаются и валидируется до открытия БД и прослушивания порта. Отсутствующая переменная получает значение по умолчанию; явно пустая или некорректная останавливает запуск с именем переменной и причиной. Рабочая БД не заполняется демоданными. Фронтенд обращается к относительному `/api`, CORS не требуется.
 
 ## API
 
-Сейчас реализованы четыре операции; заглушек остальных операций нет.
+Реализованы все семь операций контракта.
 
-### `GET /api/health`
+### `GET /api/health` — `getHealth`
 
 ```bash
 curl -i http://localhost:8080/api/health
@@ -73,7 +73,7 @@ curl -i http://localhost:8080/api/health
 
 Ответ: `200`, `Content-Type: application/json; charset=utf-8`, тело `{"status":"ok"}`.
 
-### `POST /api/meeting-types`
+### `POST /api/meeting-types` — `createMeetingType`
 
 ```bash
 curl -i -X POST http://localhost:8080/api/meeting-types \
@@ -83,7 +83,7 @@ curl -i -X POST http://localhost:8080/api/meeting-types \
 
 Ответ: `201` с нормализованным `MeetingType`: `name` и `description` обрезаны по краям, пустое или отсутствующее описание становится `""`, `id` не нормализуется. `id` — slug `^[a-z0-9]+(?:-[a-z0-9]+)*$` длиной 1–64; `durationMinutes` — 15–480, кратно 15 и не больше рабочего дня. Ошибки полей возвращают `422 validation_failed` со всеми ошибками в `fields`; занятый `id` — `409 meeting_type_exists` без `fields`; некорректный JSON, пустое тело или лишние токены — `400 invalid_json`. Неизвестные поля тела игнорируются.
 
-### `GET /api/meeting-types`
+### `GET /api/meeting-types` — `listMeetingTypes`
 
 На чистой БД:
 
@@ -93,7 +93,7 @@ curl -i http://localhost:8080/api/meeting-types
 
 Ответ: `200`, `Content-Type: application/json; charset=utf-8`, тело `{"items":[]}`. Каталог сортируется по внутренним `createdAt ASC, id ASC`; `createdAt` в ответ не входит.
 
-### `GET /api/meeting-types/{id}/availability`
+### `GET /api/meeting-types/{id}/availability` — `getAvailability`
 
 ```bash
 curl -i http://localhost:8080/api/meeting-types/intro/availability
@@ -103,8 +103,7 @@ curl -i http://localhost:8080/api/meeting-types/intro/availability
 
 Неизвестный маршрут возвращает JSON `404 not_found`, неподдерживаемый метод — JSON `405 method_not_allowed` с `Allow`. Техническая ошибка возвращает `500 internal_error` без SQL, stack trace и внутренних деталей.
 
-
-### `POST /api/bookings`
+### `POST /api/bookings` — `createBooking`
 
 На `/book/:typeId` выберите слот, проверьте дату и время и подтвердите запись. За один запрос можно забронировать один слот; при конфликте или устаревшем времени страница обновляет доступность. Успех отображается из ответа без дополнительного запроса.
 
@@ -112,11 +111,11 @@ curl -i http://localhost:8080/api/meeting-types/intro/availability
 
 Ошибки: `400 invalid_json` для некорректного JSON или типа поля, `404 meeting_type_not_found` для неизвестного типа, `422 validation_failed` для недопустимых полей или старта, `409 slot_taken` для пересечения, `500 internal_error` при техническом сбое. Автоматических повторов нет: если ответ потерялся, доступность можно проверить, но принадлежность записи подтвердить нельзя.
 
-### `GET /api/bookings`
+### `GET /api/bookings` — `listUpcomingBookings`
 
 Возвращает `200` с `{items: [...]}`: полные записи с вложенным `meetingType`, включая идущие встречи (`end > now`), в порядке `start ASC, id ASC`. Пустой результат — `items: []`. Параметры запроса, в том числе `limit` и `cursor`, игнорируются. При техническом сбое — `500 internal_error`.
 
-### `GET /api/bookings/past`
+### `GET /api/bookings/past` — `listPastBookings`
 
 Возвращает прошедшие записи (`end <= now`) в порядке `start DESC, id DESC`. `limit` по умолчанию 20; сервер ограничивает значения выше 100. Чтобы продолжить, передайте `nextCursor` из ответа в параметре `cursor` без изменений. Ответ всегда содержит `items` и `nextCursor`; пустая страница — `{"items":[],"nextCursor":null}`, последняя страница также возвращает `nextCursor: null`. Ошибки запроса — `400 invalid_query` для `limit` и `400 invalid_cursor` для курсора.
 

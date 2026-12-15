@@ -9,7 +9,7 @@ import (
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/domain"
 )
 
-var errCatalogUnavailable = errors.New("meeting type catalog unavailable")
+var errRepositoryUnavailable = errors.New("required calendar repository unavailable")
 
 type operationHandler struct {
 	meetingTypes domain.MeetingTypeRepository
@@ -24,7 +24,7 @@ func (h *operationHandler) GetHealth(_ context.Context, _ api.GetHealthRequestOb
 
 func (h *operationHandler) ListMeetingTypes(ctx context.Context, _ api.ListMeetingTypesRequestObject) (api.ListMeetingTypesResponseObject, error) {
 	if h.meetingTypes == nil {
-		return nil, errCatalogUnavailable
+		return nil, errRepositoryUnavailable
 	}
 	items, err := h.meetingTypes.ListMeetingTypes(ctx)
 	if err != nil {
@@ -39,7 +39,7 @@ func (h *operationHandler) ListMeetingTypes(ctx context.Context, _ api.ListMeeti
 
 func (h *operationHandler) CreateMeetingType(ctx context.Context, request api.CreateMeetingTypeRequestObject) (api.CreateMeetingTypeResponseObject, error) {
 	if h.meetingTypes == nil {
-		return nil, errCatalogUnavailable
+		return nil, errRepositoryUnavailable
 	}
 	if request.Body == nil {
 		return api.CreateMeetingType400JSONResponse(invalidJSONError()), nil
@@ -73,7 +73,7 @@ func (h *operationHandler) CreateMeetingType(ctx context.Context, request api.Cr
 
 func (h *operationHandler) GetAvailability(ctx context.Context, request api.GetAvailabilityRequestObject) (api.GetAvailabilityResponseObject, error) {
 	if h.meetingTypes == nil || h.bookings == nil {
-		return nil, errCatalogUnavailable
+		return nil, errRepositoryUnavailable
 	}
 	meetingType, found, err := h.meetingTypes.GetMeetingType(ctx, request.Id)
 	if err != nil {

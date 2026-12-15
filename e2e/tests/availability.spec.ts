@@ -1,19 +1,9 @@
 import { expect, test } from '@playwright/test'
+import type {
+  AvailabilityDay,
+  AvailabilityResponse,
+} from '../../frontend/src/api/generated/types.gen.js'
 import { loadFixture } from '../fixtures.js'
-
-type Slot = {
-  start: string
-  end: string
-}
-
-type AvailabilityDay = {
-  date: string
-  slots: Slot[]
-}
-
-type AvailabilityResponse = {
-  days: AvailabilityDay[]
-}
 
 function findAvailableDay(
   days: AvailabilityDay[],

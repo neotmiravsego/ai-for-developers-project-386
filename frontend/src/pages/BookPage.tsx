@@ -1,47 +1,8 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { ApiClientError, getMeetingTypeCatalog } from '../api/client'
-import type { MeetingType } from '../api/generated'
-
-type CatalogState = {
-  status: 'loading' | 'error' | 'ready'
-  items: MeetingType[]
-  message: string
-}
-
-const initialState: CatalogState = {
-  status: 'loading',
-  items: [],
-  message: '',
-}
+import { useMeetingTypeCatalog } from './useMeetingTypeCatalog'
 
 function BookPage() {
-  const [attempt, setAttempt] = useState(0)
-  const [catalog, setCatalog] = useState<CatalogState>(initialState)
-
-  useEffect(() => {
-    let active = true
-
-    getMeetingTypeCatalog()
-      .then((result) => {
-        if (active) {
-          setCatalog({ status: 'ready', items: result.items, message: '' })
-        }
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          const message =
-            error instanceof ApiClientError
-              ? error.message
-              : 'Не удалось загрузить типы встреч'
-          setCatalog({ status: 'error', items: [], message })
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [attempt])
+  const { catalog, reloadCatalog } = useMeetingTypeCatalog()
 
   return (
     <section className="card">
@@ -56,14 +17,7 @@ function BookPage() {
         <div className="catalog-state" role="alert">
           <p>Не удалось загрузить типы встреч.</p>
           <p>{catalog.message}</p>
-          <button
-            className="button"
-            type="button"
-            onClick={() => {
-              setCatalog(initialState)
-              setAttempt((value) => value + 1)
-            }}
-          >
+          <button className="button" type="button" onClick={reloadCatalog}>
             Повторить
           </button>
         </div>

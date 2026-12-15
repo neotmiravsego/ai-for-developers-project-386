@@ -113,3 +113,23 @@ func TestMeetingTypeSchemaRejectsNullRequiredFieldsAndInvalidDurations(t *testin
 		}
 	}
 }
+
+func TestCatalogOrdersWithinASecondWithoutLosingPrecision(t *testing.T) {
+	_, store := openCatalog(t)
+	ctx := context.Background()
+	base := meetingTypeForCreate("z-base")
+	next := meetingTypeForCreate("a-next")
+	next.CreatedAt = base.CreatedAt.Add(time.Nanosecond).In(time.FixedZone("owner", 3*3600))
+	for _, item := range []domain.MeetingType{next, base} {
+		if err := store.CreateMeetingType(ctx, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, err := store.ListMeetingTypes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 || items[0].ID != base.ID || items[1].ID != next.ID || !items[1].CreatedAt.Equal(next.CreatedAt) {
+		t.Fatalf("catalog = %+v, want base then next with its nanosecond intact", items)
+	}
+}

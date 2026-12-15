@@ -115,10 +115,13 @@ type CreateBookingRequest struct {
 
 // CreateMeetingTypeRequest defines model for CreateMeetingTypeRequest.
 type CreateMeetingTypeRequest struct {
+	// Description After trimming, up to 500 Unicode code points; omitted or null becomes an empty string.
 	Description     *string `json:"description,omitempty"`
 	DurationMinutes int32   `json:"durationMinutes"`
 	Id              string  `json:"id"`
-	Name            string  `json:"name"`
+
+	// Name After trimming, 1–80 Unicode code points.
+	Name string `json:"name"`
 }
 
 // HealthStatus defines model for HealthStatus.

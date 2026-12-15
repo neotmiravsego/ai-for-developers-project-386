@@ -1,14 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
-import {
-  ApiClientError,
-  createMeetingType,
-  getMeetingTypeCatalog,
-} from '../api/client'
-import type { MeetingType } from '../api/generated'
+import { ApiClientError, createMeetingType } from '../api/client'
 import { PastBookingsSection } from './PastBookingsSection'
 import { UpcomingBookingsSection } from './UpcomingBookingsSection'
+import { useMeetingTypeCatalog } from './useMeetingTypeCatalog'
 
 type FieldName = 'id' | 'name' | 'description' | 'durationMinutes'
 
@@ -23,23 +19,11 @@ type FormValues = {
 
 type FormStatus = 'idle' | 'submitting' | 'success' | 'error'
 
-type CatalogState = {
-  status: 'loading' | 'error' | 'ready'
-  items: MeetingType[]
-  message: string
-}
-
 const emptyForm: FormValues = {
   id: '',
   name: '',
   description: '',
   durationMinutes: '30',
-}
-
-const initialCatalog: CatalogState = {
-  status: 'loading',
-  items: [],
-  message: '',
 }
 
 const fieldNames: FieldName[] = ['id', 'name', 'description', 'durationMinutes']
@@ -53,37 +37,7 @@ function OwnerPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formStatus, setFormStatus] = useState<FormStatus>('idle')
   const [formMessage, setFormMessage] = useState('')
-  const [catalog, setCatalog] = useState<CatalogState>(initialCatalog)
-  const [catalogAttempt, setCatalogAttempt] = useState(0)
-
-  useEffect(() => {
-    let active = true
-
-    getMeetingTypeCatalog()
-      .then((result) => {
-        if (active) {
-          setCatalog({ status: 'ready', items: result.items, message: '' })
-        }
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          const message =
-            error instanceof ApiClientError
-              ? error.message
-              : 'Не удалось загрузить типы встреч'
-          setCatalog({ status: 'error', items: [], message })
-        }
-      })
-
-    return () => {
-      active = false
-    }
-  }, [catalogAttempt])
-
-  function reloadCatalog() {
-    setCatalog(initialCatalog)
-    setCatalogAttempt((value) => value + 1)
-  }
+  const { catalog, reloadCatalog } = useMeetingTypeCatalog()
 
   function updateField(name: FieldName, value: string) {
     setForm((current) => ({ ...current, [name]: value }))
@@ -200,7 +154,6 @@ function OwnerPage() {
               value={form.name}
               onChange={(event) => updateField('name', event.target.value)}
               required
-              maxLength={80}
               aria-invalid={fieldErrors.name ? true : undefined}
               aria-describedby={
                 fieldErrors.name ? 'meeting-type-name-error' : undefined
@@ -223,7 +176,6 @@ function OwnerPage() {
               onChange={(event) =>
                 updateField('description', event.target.value)
               }
-              maxLength={500}
               aria-invalid={fieldErrors.description ? true : undefined}
               aria-describedby={
                 fieldErrors.description

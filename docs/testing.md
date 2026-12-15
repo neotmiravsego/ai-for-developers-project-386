@@ -95,7 +95,7 @@ mise run contract:check
 
 Git status/index не используются. Изменённые, новые и удалённые файлы дают ненулевой код; рабочее дерево не изменяется. Ручные тесты #18 подтвердили все три обнаружения во временных копиях и неизменность SHA-256 оригиналов.
 
-Компиляция `StrictServerInterface`, `tsc -b`, production-сборка и E2E дополняют проверку цепочки. Использование SDK подтверждается исходными импортами `listMeetingTypes`, `createMeetingType`, `getAvailability`, `createBooking` и `listUpcomingBookings` в `frontend/src/api/client.ts`, типами из `frontend/src/api/generated`, отсутствием ручных DTO/fetch и реальными браузерными ответами `/api/...` без `/api/api`. Первые `date-time`/`date` контракта (#20) отобразились в Go- и TypeScript-типы как `string`; ручных transformers нет, а `type_mapping_test.go` и браузерный E2E подтверждают сохранение числового смещения и календарной даты.
+Компиляция `StrictServerInterface`, `tsc -b`, production-сборка и E2E дополняют проверку цепочки. Использование SDK подтверждается исходными импортами `listMeetingTypes`, `createMeetingType`, `getAvailability`, `createBooking` и `listUpcomingBookings` и `listPastBookings` в `frontend/src/api/client.ts`, типами из `frontend/src/api/generated`, отсутствием ручных DTO/fetch и реальными браузерными ответами `/api/...` без `/api/api`. Первые `date-time`/`date` контракта (#20) отобразились в Go- и TypeScript-типы как `string`; ручных transformers нет, а `type_mapping_test.go` и браузерный E2E подтверждают сохранение числового смещения и календарной даты.
 
 ### Браузерные E2E
 
@@ -106,14 +106,14 @@ mise run typecheck:e2e
 mise run test:e2e
 ```
 
-`npm test` в `e2e/` создаёт уникальный временный каталог и передаёт один `E2E_DB_PATH` runner, web-серверам и workers. Playwright запускает:
+`npm test` в `e2e/` создаёт приватный каталог `calendar-e2e-*` под системным временным каталогом и подготавливает новый `calendar.db`. Для backend и фикстур runner явно задаёт `Europe/Moscow`, `09:00–18:00`, `mon,tue,wed,thu,fri` независимо от настроек вызывающей оболочки. Playwright запускает:
 
 - настоящий Go backend на `127.0.0.1:18080`;
 - Vite на `127.0.0.1:15173` с proxy на этот backend.
 
 `reuseExistingServer: false` не даёт подключиться к чужому серверу. Пользовательские процессы не останавливаются, рабочая БД не используется. После прогона временный каталог удаляется.
 
-Перед каждым тестом вызывается `backend/cmd/testfixture` с явным `E2E_DB_PATH`. Удаление Booking и Meeting types, вставка фикстуры и опционального Booking выполняются в одной транзакции; открытый backend-файл не пересоздаётся. При ошибке helper тест падает. Служебных HTTP-эндпоинтов нет. Поддерживаются `-fixture empty|catalog|empty-window`, а также пара `-booking-type` и `-booking-start` (RFC 3339) для фикстурной занятости.
+Перед каждым тестом вызывается `backend/cmd/testfixture` с явным `E2E_DB_PATH`. Helper проверяет каталог, обычный существующий файл и совпадение маркера в SQLite со случайным `E2E_RUN_TOKEN` текущего прогона до первого удаления. Подготовка отказывается переиспользовать существующий файл. Удаление Booking и Meeting types, вставка фикстуры и опционального Booking выполняются в одной транзакции; открытый backend-файл не пересоздаётся. При ошибке helper тест падает. Служебных HTTP-эндпоинтов нет. Поддерживаются `-fixture empty|catalog|empty-window|past-bookings`, а также пара `-booking-type` и `-booking-start` (RFC 3339) для фикстурной занятости.
 
 Сценарии #18: пустой каталог и заполненный тип «Знакомство» через настоящие Go/SQLite/Vite/SDK, а также лендинг без API-вызовов с сохранённой навигацией. Проверяются HTTP 200, точное тело ответа, отсутствие `/api/api` и видимое состояние страницы.
 
@@ -129,7 +129,7 @@ mise run test:e2e
 
 ## Изоляция ручных проверок
 
-Для заполненного каталога вне E2E использовать только временный файл:
+Для ручной проверки вне E2E используйте временный файл. Сначала запустите отдельный backend:
 
 ```bash
 RUN_DIR=$(mktemp -d "${TMPDIR:-/tmp}/calendar-manual.XXXXXX")
@@ -139,23 +139,23 @@ cd backend
 PORT=18081 DB_PATH="$TEST_DB" go run ./cmd/server
 ```
 
-В другом терминале задайте напечатанный выше абсолютный путь и, не останавливая изолированный сервер, выполните:
+В другом терминале создайте тип через публичный API изолированного сервера:
 
 ```bash
-TEST_DB=/абсолютный/путь/из/предыдущего/вывода/calendar.db
-cd backend
-go run ./cmd/testfixture -db "$TEST_DB" -fixture catalog
+curl -i -X POST http://localhost:18081/api/meeting-types \
+  -H 'Content-Type: application/json' \
+  -d '{"id":"intro","name":"Знакомство","durationMinutes":15}'
 curl -i http://localhost:18081/api/meeting-types
 ```
 
-После проверки останавливается только запущенный вами процесс и удаляется только созданный временный каталог. Для пустого каталога применяется `-fixture empty`, для типа без слотов во всём окне — `-fixture empty-window`, для занятости — `-booking-type intro -booking-start 2026-12-16T10:00:00+03:00` (дата и время подбираются под текущее окно).
+После проверки останавливается только запущенный вами процесс и удаляется только созданный временный каталог. Go-helper предназначен для подготовленных E2E-прогонов, не для сброса ручной БД.
 
 ## Диагностика
 
 - `trace: retain-on-failure`;
 - `screenshot: only-on-failure`;
 - видео выключено;
-- результаты — `e2e/test-results/`, отчёты — `e2e/playwright-report/`, оба пути вне Git;
+- `list` выводит результаты в терминал; файлы диагностики — `e2e/test-results/` вне Git, HTML-отчёт по умолчанию не создаётся;
 - stdout/stderr Go и Vite выводит Playwright;
 - CI загружает диагностику только при падении, без рабочей БД и пользовательских данных.
 

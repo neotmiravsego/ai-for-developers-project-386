@@ -185,7 +185,7 @@ func TestCreateMeetingTypeRejectsInvalidJSON(t *testing.T) {
 func TestCreateMeetingTypeIgnoresUnknownFields(t *testing.T) {
 	_, srv := openCatalogServer(t)
 
-	resp := postMeetingType(t, srv.URL, `{"id":"intro","name":"Знакомство","durationMinutes":30,"createdAt":"2020-01-01T00:00:00Z","end":"2020-01-01T00:30:00Z","unknown":{"nested":true}}`)
+	resp := postMeetingType(t, srv.URL, `{"id":"intro","name":"Знакомство","durationMinutes":30,"ID":"overridden","Name":false,"DurationMinutes":{},"createdAt":"2020-01-01T00:00:00Z","end":"2020-01-01T00:30:00Z","unknown":{"nested":true}}`)
 
 	assertJSONResponse(t, resp, http.StatusCreated)
 	want := map[string]any{

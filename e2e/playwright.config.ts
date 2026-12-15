@@ -27,7 +27,8 @@ export default defineConfig({
   webServer: [
     {
       name: 'Go backend',
-      command: `cd ../backend && PORT=${backendPort} DB_PATH="${databasePath}" go run ./cmd/server`,
+      command: 'cd ../backend && go run ./cmd/server',
+      env: { PORT: String(backendPort), DB_PATH: databasePath },
       url: `http://127.0.0.1:${backendPort}/api/health`,
       timeout: 120_000,
       reuseExistingServer: false,

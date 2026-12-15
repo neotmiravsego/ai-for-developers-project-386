@@ -17,17 +17,29 @@ import (
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/domain"
 )
 
+// Triggers also protect existing catalogs whose original CHECK did not test the stored type.
 const meetingTypeSchema = `CREATE TABLE IF NOT EXISTS meeting_types (
 	id TEXT PRIMARY KEY NOT NULL,
 	name TEXT NOT NULL,
 	description TEXT NOT NULL,
 	duration_minutes INTEGER NOT NULL CHECK (
-		duration_minutes >= 15
+		typeof(duration_minutes) = 'integer'
+		AND duration_minutes >= 15
 		AND duration_minutes <= 480
 		AND duration_minutes % 15 = 0
 	),
 	created_at TEXT NOT NULL
 );
+CREATE TRIGGER IF NOT EXISTS meeting_types_integer_duration_on_insert
+AFTER INSERT ON meeting_types WHEN typeof(NEW.duration_minutes) != 'integer'
+BEGIN
+	SELECT RAISE(ABORT, 'duration_minutes must be an integer');
+END;
+CREATE TRIGGER IF NOT EXISTS meeting_types_integer_duration_on_update
+AFTER UPDATE OF duration_minutes ON meeting_types WHEN typeof(NEW.duration_minutes) != 'integer'
+BEGIN
+	SELECT RAISE(ABORT, 'duration_minutes must be an integer');
+END;
 CREATE TABLE IF NOT EXISTS bookings (
 	id TEXT PRIMARY KEY NOT NULL,
 	meeting_type_id TEXT NOT NULL REFERENCES meeting_types(id),
@@ -39,6 +51,7 @@ CREATE INDEX IF NOT EXISTS idx_bookings_start_end ON bookings(start_at, end_at);
 CREATE INDEX IF NOT EXISTS idx_bookings_end_start ON bookings(end_at, start_at);`
 
 const storageTimeLayout = "2006-01-02T15:04:05Z"
+const catalogTimeLayout = "2006-01-02T15:04:05.000000000Z"
 
 // OpenSQLite opens an isolated SQLite file and applies the current schema.
 func OpenSQLite(path string) (*sql.DB, error) {
@@ -87,7 +100,7 @@ func NewMeetingTypeStore(db *sql.DB) *MeetingTypeStore {
 func (s *MeetingTypeStore) CreateMeetingType(ctx context.Context, item domain.MeetingType) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO meeting_types
 		(id, name, description, duration_minutes, created_at) VALUES (?, ?, ?, ?, ?)`,
-		item.ID, item.Name, item.Description, item.DurationMinutes, item.CreatedAt.UTC().Format(time.RFC3339Nano))
+		item.ID, item.Name, item.Description, item.DurationMinutes, item.CreatedAt.UTC().Format(catalogTimeLayout))
 	if isMeetingTypePrimaryKeyConflict(err) {
 		return domain.ErrMeetingTypeExists
 	}
@@ -141,8 +154,10 @@ func getMeetingType(ctx context.Context, q rowQuerier, id string) (domain.Meetin
 
 // ListMeetingTypes returns the catalog in stable creation order.
 func (s *MeetingTypeStore) ListMeetingTypes(ctx context.Context) ([]domain.MeetingType, error) {
+	// Compare seconds and fractional digits separately so older UTC rows
+	// written with variable precision sort alongside fixed-width rows.
 	rows, err := s.db.QueryContext(ctx, `SELECT id, name, description, duration_minutes, created_at
-		FROM meeting_types ORDER BY created_at ASC, id ASC`)
+		FROM meeting_types ORDER BY substr(created_at, 1, 19), rtrim(substr(created_at, 21), 'Z0'), id`)
 	if err != nil {
 		return nil, fmt.Errorf("query meeting types: %w", err)
 	}

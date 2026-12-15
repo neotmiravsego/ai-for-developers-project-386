@@ -386,3 +386,39 @@ func unlockBooking(ctx context.Context, t *testing.T, conn *sql.Conn) {
 		t.Fatal(err)
 	}
 }
+
+func TestBookingsRetainInstantsAfterReopenWithNewSchedule(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "calendar.db")
+	db, err := storage.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+	seedBookingTypes(t, db)
+	created, err := storage.NewBookingStore(db).CreateBooking(ctx, "short", bookingTime(10, 0), bookingSchedule, bookingClock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	reopened := storage.NewBookingStore(openBookingDB(t, path))
+	newSchedule := domain.Schedule{
+		Timezone:         time.FixedZone("new owner timezone", 3*3600),
+		WorkStartMinutes: 15 * 60, WorkEndMinutes: 18 * 60,
+		WorkDays: map[time.Weekday]bool{time.Tuesday: true},
+	}
+	newStart := bookingTime(12, 0).AddDate(0, 0, 1)
+	if _, err := reopened.CreateBooking(ctx, "short", newStart, newSchedule, bookingClock); err != nil {
+		t.Fatalf("book using changed schedule: %v", err)
+	}
+	items, err := reopened.ListUpcomingBookings(ctx, bookingClock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 2 || items[0].ID != created.ID || !items[0].Start.Equal(bookingTime(10, 0)) || !items[0].End.Equal(bookingTime(10, 30)) {
+		t.Fatalf("bookings after restart = %+v, want the original booking at 10:00–10:30 UTC and the new booking", items)
+	}
+}
