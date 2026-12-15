@@ -24,18 +24,19 @@
 
 **Ручное редактирование всех трёх путей запрещено.** Меняются только TypeSpec и конфигурации генераторов, затем выполняется `mise run generate`. Генерируемый Go-файл участвует в gofmt/сборке/тестах и исключён только из golangci-lint. SDK участвует в `tsc -b`/production-сборке и исключён только из Prettier/oxlint. Настройки TypeScript не ослабляются.
 
-В TypeSpec-срезе #18 только `getHealth` и `listMeetingTypes`, модели `HealthStatus`, `MeetingType`, `MeetingTypeList`, `ApiError`, `ApiErrorCode`. Не добавлять заглушки остальных операций. Ручная регистрация `GET /api/health` удалена: маршруты создаются сгенерированным `HandlerFromMux`, операции реализуют `StrictServerInterface`.
+Текущий TypeSpec-срез: #18 — `getHealth`, `listMeetingTypes`; #19 — `createMeetingType`; #20 — `getAvailability`, `Slot`, `AvailabilityDay`, `AvailabilityResponse`, `MeetingTypeNotFoundResponse`. Не добавлять заглушки остальных операций. Ручная регистрация `GET /api/health` удалена: маршруты создаются сгенерированным `HandlerFromMux`, операции реализуют `StrictServerInterface`. Время в Go/SDK-типах — строки с числовым смещением; первые `date-time`/`date` закреплены в контракте, конвертации в браузере нет.
 
 ## Устройство
 
 - `backend/cmd/server/main.go` — entrypoint: `PORT` (по умолчанию 8080), `DB_PATH` (по умолчанию `data/calendar.db`), открытие SQLite и сборка приложения.
-- `backend/internal/httpapi/router.go` — `NewRouter(dependencies) http.Handler`, единственная точка сборки маршрутизации и внешней JSON-обёртки.
-- `backend/internal/domain/` — доменные типы и интерфейсы, независимые от HTTP/SQLite/сгенерированного кода.
-- `backend/internal/storage/` — SQLite `modernc.org/sqlite` v1.46.0; схема применяется идемпотентно, рабочих демоданных нет.
+- `backend/internal/httpapi/router.go` — `NewRouter(meetingTypes, bookings, schedule, now) http.Handler`, единственная точка сборки маршрутизации и внешней JSON-обёртки; `nil` clock означает `time.Now`.
+- `backend/internal/domain/` — доменные типы и интерфейсы, независимые от HTTP/SQLite/сгенерированного кода; `availability.go` содержит окно 14 дат, сетку слотов, DST-разрешение и предикат пересечения.
+- `backend/internal/storage/` — SQLite `modernc.org/sqlite` v1.46.0; схема применяется идемпотентно, включает `meeting_types` и `bookings` с FK и составными индексами, рабочих демоданных нет.
 - `backend/cmd/testfixture` — отдельный Go-helper только для явно переданной тестовой БД; production HTTP-эндпоинтов для фикстур нет.
 - `frontend/src/api/runtime.ts` — `baseUrl: ""`, `throwOnError: false`; пути OpenAPI уже содержат `/api`, поэтому `/api/api` недопустимо.
 - `frontend/src/api/client.ts` — вызовы сгенерированного SDK, `unwrap`, `ApiClientError`. Ручные DTO, `fetch`, `XMLHttpRequest` и дублирующие API-клиенты запрещены.
 - `frontend/src/pages/BookPage.tsx` — каталог через `listMeetingTypes`; лендинг API не вызывает.
+- `frontend/src/pages/AvailabilityPage.tsx` — `/book/:typeId`: параллельные `listMeetingTypes` и `getAvailability`, все 14 дней, недоступные дни, слоты с `UTC±HH:MM` из ответа без `Date`-конвертации, состояния ошибки и «Такого типа встреч нет».
 - `frontend/vite.config.ts` — dev-proxy `/api`; `VITE_API_TARGET` позволяет E2E выбрать изолированный backend.
 - `e2e/` — самостоятельные package-lock и strict/noEmit tsconfig, Chromium, один worker, реальные Go/Vite и временная SQLite.
 
@@ -48,6 +49,7 @@
 - `.github/workflows/hexlet-check.yml` не редактировать; общие проверки — `.github/workflows/checks.yml` и задачи mise.
 - Закреплённые версии не обновлять без блокера. `golangci-lint` — бинарник из mise; `go run ...@v2.16.0` тянет Go ≥1.26. SQLite и oapi-codegen обновляются только согласованно с Go.
 - CORS нет: фронтенд обращается только по относительному `/api`.
+- В `bookings` пока нет production-INSERT: схема и чтение занятости введены в #20, создание бронирования — в #21.
 - Не использовать рабочую БД в тестах, не останавливать пользовательские серверы, не добавлять production-демоданные или служебные HTTP-эндпоинты.
 
 ## Релизы
