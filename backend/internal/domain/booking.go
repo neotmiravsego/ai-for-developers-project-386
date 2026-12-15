@@ -23,9 +23,15 @@ type Booking struct {
 	MeetingType MeetingType
 }
 
-// BookingRepository reads occupancy and history and atomically creates bookings.
+// IsUpcoming includes meetings in progress but excludes those ending at now.
+func (b Booking) IsUpcoming(now time.Time) bool {
+	return !b.IsPast(now)
+}
+
+// BookingRepository reads occupancy, upcoming meetings and history and atomically creates bookings.
 type BookingRepository interface {
 	ListBookingsInWindow(ctx context.Context, windowStart, windowEnd time.Time) ([]BookingInterval, error)
+	ListUpcomingBookings(ctx context.Context, now time.Time) ([]Booking, error)
 	// ListPastBookings takes a positive page size and returns an optional continuation key.
 	ListPastBookings(ctx context.Context, now time.Time, limit int, cursor *BookingCursor) ([]Booking, *BookingCursor, error)
 	// CreateBooking evaluates now only after acquiring the write lock.

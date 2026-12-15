@@ -4,10 +4,12 @@ import {
   getAvailability as getAvailabilityRequest,
   listMeetingTypes,
   listPastBookings,
+  listUpcomingBookings,
   type ApiError,
   type AvailabilityDay,
   type AvailabilityResponse,
   type Booking,
+  type BookingList,
   type CreateBookingRequest,
   type CreateMeetingTypeRequest,
   type MeetingType,
@@ -182,15 +184,12 @@ export async function createBooking(
 }
 
 function isPastBookingList(value: unknown): value is PastBookingList {
-  if (typeof value !== 'object' || value === null) {
+  if (!isBookingList(value)) {
     return false
   }
-  const { items, nextCursor } = value as Record<string, unknown>
+  const { nextCursor } = value as BookingList & Partial<PastBookingList>
   return (
-    Array.isArray(items) &&
-    items.every(isBooking) &&
-    (nextCursor === null ||
-      (typeof nextCursor === 'string' && nextCursor !== ''))
+    nextCursor === null || (typeof nextCursor === 'string' && nextCursor !== '')
   )
 }
 
@@ -204,4 +203,17 @@ export async function getPastBookings(
     signal,
   })
   return unwrap(result, isPastBookingList)
+}
+
+function isBookingList(value: unknown): value is BookingList {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const items = (value as Record<string, unknown>).items
+  return Array.isArray(items) && items.every(isBooking)
+}
+
+export async function getUpcomingBookings(): Promise<BookingList> {
+  const result = await listUpcomingBookings({ client: apiClient })
+  return unwrap(result, isBookingList)
 }

@@ -8,6 +8,7 @@ import {
 } from '../api/client'
 import type { MeetingType } from '../api/generated'
 import { PastBookingsSection } from './PastBookingsSection'
+import { UpcomingBookingsSection } from './UpcomingBookingsSection'
 
 type FieldName = 'id' | 'name' | 'description' | 'durationMinutes'
 
@@ -308,6 +309,7 @@ function OwnerPage() {
         )}
       </section>
 
+      <UpcomingBookingsSection />
       <PastBookingsSection />
 
       <Link className="back-link" to="/">

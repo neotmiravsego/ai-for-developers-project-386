@@ -24,7 +24,7 @@
 
 **Ручное редактирование всех трёх путей запрещено.** Меняются только TypeSpec и конфигурации генераторов, затем выполняется `mise run generate`. Генерируемый Go-файл участвует в gofmt/сборке/тестах и исключён только из golangci-lint. SDK участвует в `tsc -b`/production-сборке и исключён только из Prettier/oxlint. Настройки TypeScript не ослабляются.
 
-Текущий TypeSpec-срез: #18 — `getHealth`, `listMeetingTypes`; #19 — `createMeetingType`; #20 — `getAvailability`; #21 — `createBooking`; #23 — `listPastBookings`. Не добавлять заглушки остальных операций. Маршруты регистрирует сгенерированный `HandlerWithOptions`, операции реализуют `StrictServerInterface`. Время в Go/SDK-типах — строки с числовым смещением; конвертации в браузере нет.
+Маршруты API регистрирует сгенерированный `HandlerWithOptions`, операции реализуют `StrictServerInterface`. Время в Go/SDK-типах — строки с числовым смещением; конвертации в браузере нет.
 
 ## Устройство
 
@@ -36,6 +36,7 @@
 - `frontend/src/api/runtime.ts` — `baseUrl: ""`, `throwOnError: false`; пути OpenAPI уже содержат `/api`, поэтому `/api/api` недопустимо.
 - `frontend/src/api/client.ts` — вызовы сгенерированного SDK, `unwrap`, `ApiClientError`. Ручные DTO, `fetch`, `XMLHttpRequest` и дублирующие API-клиенты запрещены.
 - `frontend/src/pages/BookPage.tsx` — каталог через `listMeetingTypes`; лендинг API не вызывает.
+- `frontend/src/pages/OwnerPage.tsx` — форма создания и каталог типов; `UpcomingBookingsSection` отдельно загружает предстоящие через `listUpcomingBookings`, включая идущие (`end > now`).
 - `frontend/src/pages/AvailabilityPage.tsx` — `/book/:typeId`: параллельные `listMeetingTypes` и `getAvailability`, все 14 дней, недоступные дни, слоты с `UTC±HH:MM` из ответа без `Date`-конвертации, подтверждение и успех без нового маршрута, обновление слотов после `409 slot_taken`/`422` для `start`.
 - `frontend/src/pages/PastBookingsSection.tsx` — независимая секция `/owner`; ошибка следующей страницы сохраняет записи и курсор для повтора.
 - `frontend/vite.config.ts` — dev-proxy `/api`; `VITE_API_TARGET` позволяет E2E выбрать изолированный backend.
