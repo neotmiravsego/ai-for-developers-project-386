@@ -1,0 +1,101 @@
+// Package storage provides SQLite persistence for the calendar domain.
+package storage
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+	"time"
+
+	_ "modernc.org/sqlite" // Register the pure-Go SQLite database/sql driver.
+
+	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/domain"
+)
+
+const meetingTypeSchema = `CREATE TABLE IF NOT EXISTS meeting_types (
+	id TEXT PRIMARY KEY,
+	name TEXT NOT NULL,
+	description TEXT NOT NULL,
+	duration_minutes INTEGER NOT NULL CHECK (
+		duration_minutes >= 15
+		AND duration_minutes <= 480
+		AND duration_minutes % 15 = 0
+	),
+	created_at TEXT NOT NULL
+);`
+
+// OpenSQLite opens an isolated SQLite file and applies the current schema.
+func OpenSQLite(path string) (*sql.DB, error) {
+	absolutePath, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("resolve SQLite path: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(absolutePath), 0o750); err != nil {
+		return nil, fmt.Errorf("create SQLite directory: %w", err)
+	}
+
+	dsn := &url.URL{Scheme: "file", Path: absolutePath}
+	query := dsn.Query()
+	query.Add("_pragma", "busy_timeout(5000)")
+	query.Add("_pragma", "foreign_keys(1)")
+	query.Add("_pragma", "journal_mode(DELETE)")
+	dsn.RawQuery = query.Encode()
+
+	db, err := sql.Open("sqlite", dsn.String())
+	if err != nil {
+		return nil, fmt.Errorf("open SQLite: %w", err)
+	}
+	db.SetMaxOpenConns(1)
+	if err := db.Ping(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("connect SQLite: %w", err)
+	}
+	if _, err := db.Exec(meetingTypeSchema); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("apply SQLite schema: %w", err)
+	}
+	return db, nil
+}
+
+// MeetingTypeStore reads meeting types from SQLite.
+type MeetingTypeStore struct {
+	db *sql.DB
+}
+
+// NewMeetingTypeStore creates a SQLite meeting type repository.
+func NewMeetingTypeStore(db *sql.DB) *MeetingTypeStore {
+	return &MeetingTypeStore{db: db}
+}
+
+// ListMeetingTypes returns the catalog in stable creation order.
+func (s *MeetingTypeStore) ListMeetingTypes(ctx context.Context) ([]domain.MeetingType, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, description, duration_minutes, created_at
+		FROM meeting_types ORDER BY created_at ASC, id ASC`)
+	if err != nil {
+		return nil, fmt.Errorf("query meeting types: %w", err)
+	}
+	defer func() {
+		_ = rows.Close()
+	}()
+
+	items := make([]domain.MeetingType, 0)
+	for rows.Next() {
+		var item domain.MeetingType
+		var createdAt string
+		if err := rows.Scan(&item.ID, &item.Name, &item.Description, &item.DurationMinutes, &createdAt); err != nil {
+			return nil, fmt.Errorf("scan meeting type: %w", err)
+		}
+		item.CreatedAt, err = time.Parse(time.RFC3339Nano, createdAt)
+		if err != nil {
+			return nil, fmt.Errorf("parse meeting type creation time: %w", err)
+		}
+		items = append(items, item)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate meeting types: %w", err)
+	}
+	return items, nil
+}

@@ -2,273 +2,150 @@
 
 [![hexlet-check](https://github.com/neotmiravsego/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/neotmiravsego/ai-for-developers-project-386/actions)
 
-Разработайте совместно с ИИ сервис для бронирования календаря
+Сервис бронирования календаря одного владельца. Владелец публикует типы встреч, а гость выбирает тип, день и свободное время без регистрации.
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
-Как это должно работать: https://files.hexlet.app/a/2ipc5m
 
 ## Стек
 
-- **Бэкенд:** Go (стандартный пакет `net/http`), модуль в каталоге `backend/`
-- **Фронтенд:** React + TypeScript + Vite, проект в каталоге `frontend/`
-- **Линтеры и форматирование:** golangci-lint, oxlint (Go, TypeScript/React), gofmt, Prettier
-- **Dev-guardrails:** EditorConfig, `.gitattributes`, pre-commit хук mise
-- **Инструменты:** mise (версии инструментов, задачи, фоновые процессы)
-- **Контракт API (отдельная задача):** TypeSpec → OpenAPI 3.0, клиентский SDK — OpenAPI Generator (`typescript-fetch`), серверные типы и маршруты — oapi-codegen (`std-http-server`)
+- Go 1.24.13 и стандартный `net/http`, модуль — `backend/`.
+- React 19, TypeScript и Vite 8, приложение — `frontend/`.
+- SQLite через `modernc.org/sqlite` v1.46.0, без cgo.
+- Design First: TypeSpec 1.19.0 → OpenAPI 3.0.0 → `@hey-api/openapi-ts` 0.99.0 и `oapi-codegen` v2.7.0 (`std-http-server`, `strict-server`, runtime v1.8.0).
+- Playwright 1.58.2 и Chromium для браузерных E2E.
+- mise управляет версиями инструментов, командами и dev-серверами.
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Требуется [mise](https://mise.jdx.dev). Из корня репозитория:
 
 ```bash
-git clone https://github.com/neotmiravsego/ai-for-developers-project-386.git
-cd ai-for-developers-project-386
+mise install
 ```
 
-## Использование
+`mise install` и его postinstall-хук выполняют `mise run install`: ставят зависимости backend, frontend, contract и e2e, а также Chromium. Системные зависимости Chromium в Linux CI устанавливаются отдельно.
 
-### Бэкенд
+## Запуск
 
-Требования для локального запуска:
+```bash
+mise daemons start
+```
 
-- Go 1.24 или новее
-- `curl` для проверки маршрута (или браузер)
+- backend: http://localhost:8080
+- frontend: http://localhost:5173
 
-Запуск сервера:
+Остановка фоновых процессов:
+
+```bash
+mise daemons stop
+```
+
+Можно запустить backend вручную:
 
 ```bash
 cd backend
 go run ./cmd/server
 ```
 
-Сервер слушает `http://localhost:8080`. Порт можно переопределить переменной окружения `PORT`:
+Переменные окружения:
 
-```bash
-PORT=3000 go run ./cmd/server
-```
+| Переменная | Значение по умолчанию | Назначение |
+| --- | --- | --- |
+| `PORT` | `8080` | Порт backend |
+| `DB_PATH` | `data/calendar.db` | Файл SQLite относительно рабочего каталога backend |
+| `VITE_API_TARGET` | `http://localhost:8080` | Цель proxy `/api` у Vite; нужна только для изолированных запусков |
 
-Проверка маршрута в отдельном терминале:
+Рабочая БД не заполняется демоданными. Фронтенд обращается к относительному `/api`, CORS не требуется.
+
+## API
+
+Сейчас реализованы только две операции; заглушек остальных операций нет.
+
+### `GET /api/health`
 
 ```bash
 curl -i http://localhost:8080/api/health
 ```
 
-Ожидаемый ответ — HTTP 200 и JSON:
+Ответ: `200`, `Content-Type: application/json; charset=utf-8`, тело `{"status":"ok"}`.
 
-```
-HTTP/1.1 200 OK
-Content-Type: application/json; charset=utf-8
+### `GET /api/meeting-types`
 
-{"status":"ok"}
-```
-
-Остановка сервера — `Ctrl+C` в терминале, где он запущен.
-
-#### Тесты бэкенда
-
-Тесты написаны на стандартном пакете `testing` и не требуют запущенного сервера — HTTP-запрос идёт к `httptest.NewServer` с тем же роутером, что использует приложение. Запуск из каталога `backend`:
+На чистой БД:
 
 ```bash
-go test -v ./...
+curl -i http://localhost:8080/api/meeting-types
 ```
 
-### Фронтенд
+Ответ: `200`, `Content-Type: application/json; charset=utf-8`, тело `{"items":[]}`. Каталог сортируется по внутренним `createdAt ASC, id ASC`; `createdAt` в ответ не входит.
 
-Требования для локального запуска:
+Неизвестный маршрут возвращает JSON `404 not_found`, неподдерживаемый метод — JSON `405 method_not_allowed` с `Allow`. Техническая ошибка возвращает `500 internal_error` без SQL, stack trace и внутренних деталей.
 
-- Node.js 20.19+ или 22.12+ (требование Vite 8)
-- npm (устанавливается вместе с Node.js)
-- запущенный бэкенд на `http://localhost:8080` — нужен для страниц записи и панели владельца; лендинг открывается и без него
+## Design First и генерация
 
-Установка зависимостей:
+Источник истины API — `contract/src/main.tsp`. Цепочка воспроизводится одной командой:
 
 ```bash
-cd frontend
-npm install
+mise run generate
 ```
 
-Запуск dev-сервера (в отдельном терминале при работающем бэкенде):
+Сгенерированные артефакты коммитятся, но **не редактируются вручную**:
 
-```bash
-npm run dev
-```
+- `contract/openapi.yaml`;
+- `backend/internal/api/api.gen.go`;
+- `frontend/src/api/generated/`.
 
-Приложение доступно по адресу `http://localhost:5173`. Запросы к `/api/*` проксируются на бэкенд (`proxy` в `frontend/vite.config.ts`), поэтому дополнительная настройка CORS не нужна.
+После изменения TypeSpec или конфигурации генераторов нужно выполнить `mise run generate` и закоммитить все изменения. `mise run contract:check` выполняет полную генерацию во временной копии и сравнивает содержимое всех генерируемых путей, включая изменённые, новые и удалённые файлы. Рабочее дерево и Git index при этом не используются и не изменяются.
 
-Страницы (клиентский роутинг, прямой заход по адресу работает):
+Frontend использует сгенерированную `listMeetingTypes` из SDK. `frontend/src/api/runtime.ts` задаёт `baseUrl: ""` и `throwOnError: false`; `frontend/src/api/client.ts` извлекает результат и различает HTTP-, сетевые и неожиданные ответы. Рукописные DTO, `fetch` и дублирующие API-клиенты запрещены.
 
-| Адрес | Что показывает |
+## Страницы
+
+| Адрес | Поведение |
 | --- | --- |
-| `/` | Лендинг сервиса с переходом к записи |
-| `/book` | Запись на встречу — пока заглушка |
-| `/owner` | Панель владельца — пока заглушка; входа и ссылки в интерфейсе нет |
+| `/` | Лендинг без API-вызовов |
+| `/book` | Каталог типов: загрузка, ошибка с повтором, пустой и заполненный список |
+| `/owner` | Панель владельца; операции следующих тикетов здесь не имитируются |
+| остальные | Страница 404 |
 
-Проверка бэкенда выполняется вне интерфейса:
-
-```bash
-curl -i http://localhost:8080/api/health
-```
-
-Production-сборка:
-
-```bash
-npm run build
-```
-
-Результат сборки — каталог `frontend/dist`. Локальный просмотр собранной версии:
-
-```bash
-npm run preview
-```
-
-### Линтеры
-
-#### Бэкенд
-
-Go-код проверяется [golangci-lint](https://golangci-lint.run/) v2, конфигурация — `backend/.golangci.yml`: стандартный набор (`errcheck`, `govet`, `ineffassign`, `staticcheck`, `unused`) плюс `bodyclose`, `errorlint`, `gocritic`, `misspell`, `nilerr`, `revive`, `unconvert`, `unparam`; форматирование — `gofmt` и `goimports`.
-
-Установка (macOS):
-
-```bash
-brew install golangci-lint
-```
-
-Или официальным скриптом (Linux/macOS):
-
-```bash
-curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(go env GOPATH)/bin v2.16.0
-```
-
-Запуск:
-
-```bash
-cd backend
-golangci-lint run ./...
-```
-
-Без установки можно запустить через Go (версия зафиксирована, но для неё может понадобиться более новый Go, чем указан в `go.mod`):
-
-```bash
-cd backend
-go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run ./...
-```
-
-#### Фронтенд
-
-TypeScript- и React-код проверяется [oxlint](https://oxc.rs/docs/guide/usage/linter), конфигурация — `frontend/.oxlintrc.json`.
-
-```bash
-cd frontend
-npm run lint
-```
-
-Автоисправление найденных замечаний:
-
-```bash
-npm run lint:fix
-```
-
-## Проверки и CI
-
-Все проверки собраны в одну команду через [mise](https://mise.jdx.dev):
-
-```bash
-mise run check
-```
-
-Задача параллельно запускает:
-
-- `pre-commit` — проверку форматирования (`gofmt`, Prettier) и линтеры (`golangci-lint`, oxlint);
-- `test:backend` — `go test ./...`;
-- `build:frontend` — проверку типов и production-сборку (`tsc -b && vite build`).
-
-Запущенные серверы для проверок не нужны.
-
-### Подготовка окружения
-
-Установите mise (macOS — `brew install mise`, Linux/macOS — `curl https://mise.run | sh`), затем в корне репозитория:
-
-```bash
-mise install
-```
-
-mise поставит версии из `mise.toml` (Go 1.24, Node.js 22, golangci-lint 2.16.0). Postinstall-хук сразу выполнит `mise run install`: `npm ci` во фронтенде и `go mod download` в бэкенде.
-
-Доступные задачи:
+## Команды
 
 | Команда | Что делает |
 | --- | --- |
-| `mise run install` | Установка зависимостей бэкенда и фронтенда |
-| `mise run lint:backend` | golangci-lint по Go-коду |
-| `mise run lint:frontend` | oxlint по TypeScript/React |
-| `mise run format:check` | Проверка форматирования (gofmt, Prettier) |
-| `mise run format:fix` | Автоисправление форматирования |
-| `mise run pre-commit` | Быстрые проверки: форматирование и линтеры |
-| `mise run test:backend` | Тесты бэкенда |
-| `mise run build:frontend` | Production-сборка фронтенда |
-| `mise run check` | Все проверки одной командой |
-| `mise run hooks:install` | Установка git pre-commit хука |
+| `mise run install` | Устанавливает все зависимости и Chromium |
+| `mise run generate` | TypeSpec → OpenAPI → SDK + Go-артефакты |
+| `mise run contract:check` | Проверяет воспроизводимость без изменения worktree |
+| `mise run check` | Полная обязательная проверка, включая E2E |
+| `mise run pre-commit` | Форматирование и линтеры без генерации и браузера |
+| `mise run format:check` | gofmt и Prettier |
+| `mise run format:fix` | Автоформатирование рукописного кода и генерируемого Go-файла |
+| `mise run lint:backend` | golangci-lint; узкое исключение только для `api.gen.go` |
+| `mise run lint:frontend` | oxlint для frontend и рукописного E2E; SDK исключён |
+| `mise run test:backend` | Доменные/интеграционные/HTTP Go-тесты через `go test ./...` |
+| `mise run build:frontend` | `tsc -b` и production-сборка, включая SDK |
+| `mise run typecheck:e2e` | Строгая проверка отдельного E2E-пакета |
+| `mise run test:e2e` | Chromium + реальные Go/Vite + временная SQLite |
+| `mise run hooks:install` | Устанавливает git pre-commit хук |
 
-### Dev-guardrails
+Порядок `mise run check`: сначала последовательно `contract:check`; затем параллельно `pre-commit`, `typecheck:e2e`, `test:backend`, `build:frontend`; после их успеха — `test:e2e`. Браузер командой `check` не скачивается.
 
-- `.editorconfig` — единые отступы, UTF-8, LF и завершающая новая строка для всех редакторов;
-- `.gitattributes` — принудительные LF-переводы строк в репозитории;
-- Prettier (`frontend/.prettierrc.json`, `frontend/.prettierignore`) — проверка форматирования фронтенда, запускается в составе `format:check`;
-- git pre-commit хук — перед каждым коммитом выполняет `mise run pre-commit` (форматирование + линтеры).
+## Тестирование
 
-Хук хранится в `.git/hooks` и не попадает в репозиторий, поэтому после клонирования его нужно установить один раз:
+Уровни, изоляция, диагностика и mutation-процедуры описаны в [docs/testing.md](docs/testing.md). Запущенные пользовательские серверы для проверок не нужны: E2E использует порты `18080`/`15173` и не переиспользует чужие процессы.
 
-```bash
-mise run hooks:install
-```
+## CI
 
-Хук вызывает `mise`, поэтому mise должен быть доступен в `PATH` (достаточно shell-активации из `mise activate`). При необходимости коммит можно сделать без хука через `git commit --no-verify`.
-
-### Фоновые процессы
-
-Бэкенд и фронтенд можно поднять в фоне одной командой (используются daemons mise и pitchfork; pitchfork установится автоматически при первом запуске):
-
-```bash
-mise daemons start
-```
-
-- бэкенд — `http://localhost:8080`
-- фронтенд — `http://localhost:5173`
-
-Остановка:
-
-```bash
-mise daemons stop
-```
-
-### GitHub Actions
-
-`.github/workflows/checks.yml` запускает `mise run check` на каждый push в любую ветку: `jdx/mise-action` устанавливает инструменты из `mise.toml` (вместе с зависимостями через postinstall-хук), после чего выполняется единая команда проверок.
-
-Workflow Хекслета `.github/workflows/hexlet-check.yml` не изменялся.
+`.github/workflows/checks.yml` устанавливает инструменты через mise, ставит Linux-зависимости Chromium и запускает тот же `mise run check`. Trace и screenshots E2E загружаются как артефакты только при падении. `.github/workflows/hexlet-check.yml` не изменяется. Release-please в этом тикете не настраивается.
 
 ## Коммиты
 
-Сообщения коммитов — в формате [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): описание`, например `feat(backend): add health endpoint`, `fix(frontend): handle offline backend`, `docs: update README`. Допустимые типы: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `ci`.
-
----
-
-<details>
-<summary>Автоматические тесты Хекслета</summary>
-
-Тесты запускаются на каждый коммит. За запуск отвечает файл `.github/workflows/hexlet-check.yml` — не удаляйте и не переименовывайте ни его, ни репозиторий.
-
-</details>
-
-## О Хекслете
-
-[Хекслет](https://ru.hexlet.io/) — школа программирования: авторские программы обучения с практикой, поддержкой наставников и реальными проектами, которые остаются в резюме. Этот репозиторий — один из таких проектов.
+Используются Conventional Commits: `type(scope): описание`. Коммит реализации содержит ссылку на тикет в конце заголовка, например `feat(contract): implement meeting type catalog (#18)`.
 
 # О Проекте
 
-Сценарий :
-	Владелец создаёт тип встречи «Знакомство», указывает описание и длительность 30 минут. Гость открывает каталог, выбирает «Знакомство», день в ближайшие 14 календарных дней и свободное время. После подтверждения он видит дату и время звонка. Запись появляется в общем списке предстоящих встреч владельца. Этот интервал становится недоступен для всех типов встреч.
+Сценарий: владелец создаёт тип встречи «Знакомство», указывает описание и длительность 30 минут. Гость открывает каталог, выбирает «Знакомство», день в ближайшие 14 календарных дней и свободное время. После подтверждения он видит дату и время звонка. Запись появляется в общем списке предстоящих встреч владельца. Этот интервал становится недоступен для всех типов встреч.
 
-Правила валидации
-	Слот длится столько, сколько выбранный тип встречи.
-	Одно и то же время нельзя занять дважды, даже разными типами 	 встреч.
+Правила валидации:
+
+- слот длится столько, сколько выбранный тип встречи;
+- одно и то же время нельзя занять дважды, даже разными типами встреч.

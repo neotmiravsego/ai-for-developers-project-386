@@ -13,5 +13,19 @@ jobs:
 
       - uses: jdx/mise-action@v5
 
+      - name: Install Chromium system dependencies
+        run: cd e2e && npx playwright install-deps chromium
+
       - name: Run checks
         run: mise run check
+
+      - name: Upload E2E diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-diagnostics
+          path: |
+            e2e/test-results/
+            e2e/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

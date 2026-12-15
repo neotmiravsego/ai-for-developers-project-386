@@ -7,9 +7,8 @@ import (
 	"testing"
 )
 
-// TestHealthEndpoint is a smoke test for GET /api/health on the real router.
 func TestHealthEndpoint(t *testing.T) {
-	srv := httptest.NewServer(NewRouter())
+	srv := httptest.NewServer(NewRouter(nil))
 	t.Cleanup(srv.Close)
 
 	resp, err := http.Get(srv.URL + "/api/health")
@@ -25,13 +24,15 @@ func TestHealthEndpoint(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status code = %d, want %d", resp.StatusCode, http.StatusOK)
 	}
+	if got := resp.Header.Get("Content-Type"); got != "application/json; charset=utf-8" {
+		t.Errorf("Content-Type = %q, want application/json; charset=utf-8", got)
+	}
 
-	var body healthResponse
+	var body map[string]any
 	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
 		t.Fatalf("decode response body: %v", err)
 	}
-
-	if body.Status != "ok" {
-		t.Errorf(`status = %q, want "ok"`, body.Status)
+	if len(body) != 1 || body["status"] != "ok" {
+		t.Errorf("body = %#v, want exactly status ok", body)
 	}
 }

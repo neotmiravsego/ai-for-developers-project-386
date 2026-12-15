@@ -12,6 +12,9 @@ linters:
     - revive
     - unconvert
     - unparam
+  exclusions:
+    paths:
+      - internal/api/api.gen.go
 
 formatters:
   enable:

@@ -12,6 +12,9 @@ function AppLayout() {
           <Link className="nav__link" to="/book">
             Записаться
           </Link>
+          <Link className="nav__link" to="/owner">
+            Панель владельца
+          </Link>
         </nav>
       </header>
 

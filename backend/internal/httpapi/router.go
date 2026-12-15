@@ -1,11 +1,21 @@
 // Package httpapi contains the HTTP routes of the backend.
 package httpapi
 
-import "net/http"
+import (
+	"net/http"
 
-// NewRouter builds the router with all backend routes.
-func NewRouter() *http.ServeMux {
+	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/api"
+	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/domain"
+)
+
+// NewRouter builds the generated operation router and its HTTP contract wrapper.
+func NewRouter(meetingTypes domain.MeetingTypeRepository) http.Handler {
+	operations := &operationHandler{meetingTypes: meetingTypes}
+	strict := api.NewStrictHandlerWithOptions(operations, nil, api.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc:  handleRequestError,
+		ResponseErrorHandlerFunc: handleResponseError,
+	})
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/health", handleHealth)
-	return mux
+	generated := api.HandlerFromMux(strict, mux)
+	return withHTTPContract(generated)
 }

@@ -24,6 +24,8 @@
 
 .nav {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 12px;
 }
 
@@ -114,11 +116,55 @@
 .button {
   display: inline-block;
   padding: 12px 24px;
+  border: 0;
   border-radius: 999px;
   background: var(--accent);
   color: #ffffff;
+  font: inherit;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.catalog-state {
+  margin-bottom: 24px;
+}
+
+.catalog-state h2 {
+  margin: 0 0 8px;
+  color: var(--text-h);
+  font-size: 22px;
+}
+
+.catalog-state p {
+  margin-bottom: 12px;
+}
+
+.meeting-list {
+  display: grid;
+  gap: 16px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.meeting-card {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+}
+
+.meeting-card h2 {
+  margin: 0 0 8px;
+  color: var(--text-h);
+  font-size: 22px;
+}
+
+.meeting-duration {
+  margin-top: 12px;
+  color: var(--text-h);
+  font-weight: 600;
 }
 
 .back-link {

@@ -2,26 +2,48 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"os"
 
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/httpapi"
+	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/storage"
 )
 
 func main() {
-	addr := ":" + port()
-
-	log.Printf("backend listening on http://localhost%s", addr)
-	if err := http.ListenAndServe(addr, httpapi.NewRouter()); err != nil {
+	if err := run(); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }
 
-// port returns the listening port, defaulting to 8080.
+func run() error {
+	db, err := storage.OpenSQLite(databasePath())
+	if err != nil {
+		return fmt.Errorf("initialize database: %w", err)
+	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			log.Printf("close database: %v", err)
+		}
+	}()
+
+	handler := httpapi.NewRouter(storage.NewMeetingTypeStore(db))
+	addr := ":" + port()
+	log.Printf("backend listening on http://localhost%s", addr)
+	return http.ListenAndServe(addr, handler)
+}
+
 func port() string {
-	if p := os.Getenv("PORT"); p != "" {
-		return p
+	if value := os.Getenv("PORT"); value != "" {
+		return value
 	}
 	return "8080"
+}
+
+func databasePath() string {
+	if value := os.Getenv("DB_PATH"); value != "" {
+		return value
+	}
+	return "data/calendar.db"
 }

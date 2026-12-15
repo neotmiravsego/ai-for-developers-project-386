@@ -1,0 +1,104 @@
+import {
+  listMeetingTypes,
+  type ApiError,
+  type MeetingType,
+  type MeetingTypeList,
+} from './generated'
+import { apiClient } from './runtime'
+
+export type ApiErrorKind = 'http' | 'network' | 'unexpected'
+
+type SDKResult<T> = {
+  data?: T
+  error?: unknown
+  response?: Response
+}
+
+export class ApiClientError extends Error {
+  readonly kind: ApiErrorKind
+  readonly status?: number
+  readonly apiError?: ApiError
+
+  constructor(
+    kind: ApiErrorKind,
+    message: string,
+    options: { status?: number; apiError?: ApiError; cause?: unknown } = {},
+  ) {
+    super(message, { cause: options.cause })
+    this.name = 'ApiClientError'
+    this.kind = kind
+    this.status = options.status
+    this.apiError = options.apiError
+  }
+}
+
+function isApiError(value: unknown): value is ApiError {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const candidate = value as Record<string, unknown>
+  return (
+    typeof candidate.code === 'string' && typeof candidate.message === 'string'
+  )
+}
+
+function isMeetingType(value: unknown): value is MeetingType {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const candidate = value as Record<string, unknown>
+  return (
+    typeof candidate.id === 'string' &&
+    typeof candidate.name === 'string' &&
+    typeof candidate.description === 'string' &&
+    typeof candidate.durationMinutes === 'number'
+  )
+}
+
+function isMeetingTypeList(value: unknown): value is MeetingTypeList {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const items = (value as Record<string, unknown>).items
+  return Array.isArray(items) && items.every(isMeetingType)
+}
+
+export function unwrap<T>(
+  result: SDKResult<T>,
+  isExpectedData: (value: unknown) => value is T,
+): T {
+  if (result.response === undefined) {
+    if (result.error instanceof TypeError) {
+      throw new ApiClientError('network', 'Не удалось связаться с сервером', {
+        cause: result.error,
+      })
+    }
+    throw new ApiClientError('unexpected', 'Неожиданный ответ сервера', {
+      cause: result.error,
+    })
+  }
+  if (!result.response.ok) {
+    const apiError = isApiError(result.error) ? result.error : undefined
+    throw new ApiClientError(
+      'http',
+      apiError?.message ?? `Сервер вернул HTTP ${result.response.status}`,
+      {
+        status: result.response.status,
+        apiError,
+        cause: result.error,
+      },
+    )
+  }
+  if (result.error !== undefined || !isExpectedData(result.data)) {
+    throw new ApiClientError('unexpected', 'Неожиданный ответ сервера', {
+      status: result.response.status,
+      cause: result.error,
+    })
+  }
+  return result.data
+}
+
+export async function getMeetingTypeCatalog(): Promise<MeetingTypeList> {
+  const result = await listMeetingTypes({ client: apiClient })
+  return unwrap(result, isMeetingTypeList)
+}
