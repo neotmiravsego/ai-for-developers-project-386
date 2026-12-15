@@ -1,10 +1,13 @@
 import {
+  createBooking as createBookingRequest,
   createMeetingType as createMeetingTypeRequest,
   getAvailability as getAvailabilityRequest,
   listMeetingTypes,
   type ApiError,
   type AvailabilityDay,
   type AvailabilityResponse,
+  type Booking,
+  type CreateBookingRequest,
   type CreateMeetingTypeRequest,
   type MeetingType,
   type MeetingTypeList,
@@ -157,4 +160,21 @@ export async function getAvailability(
     path: { id: meetingTypeId },
   })
   return unwrap(result, isAvailabilityResponse)
+}
+
+function isBooking(value: unknown): value is Booking {
+  if (!isSlot(value)) {
+    return false
+  }
+  const candidate = value as Slot & Partial<Booking>
+  return (
+    typeof candidate.id === 'string' && isMeetingType(candidate.meetingType)
+  )
+}
+
+export async function createBooking(
+  input: CreateBookingRequest,
+): Promise<Booking> {
+  const result = await createBookingRequest({ client: apiClient, body: input })
+  return unwrap(result, isBooking)
 }

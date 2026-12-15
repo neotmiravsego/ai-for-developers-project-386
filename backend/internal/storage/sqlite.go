@@ -112,9 +112,17 @@ func isMeetingTypePrimaryKeyConflict(err error) bool {
 
 // GetMeetingType returns one meeting type by id.
 func (s *MeetingTypeStore) GetMeetingType(ctx context.Context, id string) (domain.MeetingType, bool, error) {
+	return getMeetingType(ctx, s.db, id)
+}
+
+type rowQuerier interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func getMeetingType(ctx context.Context, q rowQuerier, id string) (domain.MeetingType, bool, error) {
 	var item domain.MeetingType
 	var createdAt string
-	err := s.db.QueryRowContext(ctx, `SELECT id, name, description, duration_minutes, created_at
+	err := q.QueryRowContext(ctx, `SELECT id, name, description, duration_minutes, created_at
 		FROM meeting_types WHERE id = ?`, id).Scan(
 		&item.ID, &item.Name, &item.Description, &item.DurationMinutes, &createdAt,
 	)

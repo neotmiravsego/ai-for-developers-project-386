@@ -23,6 +23,18 @@ export type AvailabilityResponse = {
     days: Array<AvailabilityDay>;
 };
 
+export type Booking = {
+    id: string;
+    start: string;
+    end: string;
+    meetingType: MeetingType;
+};
+
+export type CreateBookingRequest = {
+    meetingTypeId: string;
+    start: string;
+};
+
 export type CreateMeetingTypeRequest = {
     id: string;
     name: string;
@@ -49,6 +61,47 @@ export type Slot = {
     start: string;
     end: string;
 };
+
+export type CreateBookingData = {
+    body: CreateBookingRequest;
+    path?: never;
+    query?: never;
+    url: '/api/bookings';
+};
+
+export type CreateBookingErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ApiError;
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: ApiError;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: ApiError;
+    /**
+     * Client error
+     */
+    422: ApiError;
+    /**
+     * Server error
+     */
+    500: ApiError;
+};
+
+export type CreateBookingError = CreateBookingErrors[keyof CreateBookingErrors];
+
+export type CreateBookingResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: Booking;
+};
+
+export type CreateBookingResponse = CreateBookingResponses[keyof CreateBookingResponses];
 
 export type GetHealthData = {
     body?: never;

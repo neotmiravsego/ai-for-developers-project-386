@@ -8,6 +8,11 @@ import (
 
 var meetingTypeIDPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
+// ValidMeetingTypeID reports whether id is an unmodified meeting type slug.
+func ValidMeetingTypeID(id string) bool {
+	return len(id) >= 1 && len(id) <= 64 && meetingTypeIDPattern.MatchString(id)
+}
+
 // MeetingTypeInput contains owner-provided values before normalization.
 type MeetingTypeInput struct {
 	ID              string
@@ -28,7 +33,7 @@ func NormalizeMeetingType(input MeetingTypeInput, workingDayMinutes int) (Meetin
 	}
 
 	fields := make(map[string]string)
-	if len(normalized.ID) < 1 || len(normalized.ID) > 64 || !meetingTypeIDPattern.MatchString(normalized.ID) {
+	if !ValidMeetingTypeID(normalized.ID) {
 		fields["id"] = "Используйте от 1 до 64 строчных латинских букв, цифр и одиночных дефисов"
 	}
 	nameLength := utf8.RuneCountInString(normalized.Name)

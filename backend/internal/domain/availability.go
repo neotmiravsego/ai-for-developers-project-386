@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"context"
 	"sort"
 	"time"
 )
@@ -22,11 +21,6 @@ type AvailabilityDay struct {
 type BookingInterval struct {
 	Start time.Time
 	End   time.Time
-}
-
-// BookingRepository reads occupied intervals for a booking window.
-type BookingRepository interface {
-	ListBookingsInWindow(ctx context.Context, windowStart, windowEnd time.Time) ([]BookingInterval, error)
 }
 
 type civilDate struct {

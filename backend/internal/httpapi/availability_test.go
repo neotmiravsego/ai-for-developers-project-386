@@ -20,6 +20,10 @@ import (
 
 type failingBookingRepository struct{}
 
+func (failingBookingRepository) CreateBooking(context.Context, string, time.Time, domain.Schedule, func() time.Time) (domain.Booking, error) {
+	return domain.Booking{}, errors.New("secret SQL failure: SQLITE_BUSY")
+}
+
 func (failingBookingRepository) ListBookingsInWindow(context.Context, time.Time, time.Time) ([]domain.BookingInterval, error) {
 	return nil, errors.New("secret booking query failure")
 }

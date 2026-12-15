@@ -5,7 +5,57 @@ info:
 tags:
   - name: Health
   - name: MeetingTypes
+  - name: Bookings
 paths:
+  /api/bookings:
+    post:
+      operationId: createBooking
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '422':
+          description: Client error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - Bookings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBookingRequest'
   /api/health:
     get:
       operationId: getHealth
@@ -167,6 +217,38 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AvailabilityDay'
+    Booking:
+      type: object
+      required:
+        - id
+        - start
+        - end
+        - meetingType
+      properties:
+        id:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        meetingType:
+          $ref: '#/components/schemas/MeetingType'
+    CreateBookingRequest:
+      type: object
+      required:
+        - meetingTypeId
+        - start
+      properties:
+        meetingTypeId:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+        start:
+          type: string
+          format: date-time
     CreateMeetingTypeRequest:
       type: object
       required:

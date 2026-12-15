@@ -16,9 +16,9 @@ import (
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/storage"
 )
 
-func requestJSON(t *testing.T, method string, url string, body string) apiResponse {
+func postJSON(t *testing.T, url string, body string) apiResponse {
 	t.Helper()
-	req, err := http.NewRequest(method, url, strings.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, url, strings.NewReader(body))
 	if err != nil {
 		t.Fatalf("create request: %v", err)
 	}
@@ -45,7 +45,7 @@ func requestJSON(t *testing.T, method string, url string, body string) apiRespon
 
 func postMeetingType(t *testing.T, url string, body string) apiResponse {
 	t.Helper()
-	return requestJSON(t, http.MethodPost, url+"/api/meeting-types", body)
+	return postJSON(t, url+"/api/meeting-types", body)
 }
 
 func openCatalogServerWithSchedule(t *testing.T, schedule domain.Schedule) (*sql.DB, *httptest.Server) {

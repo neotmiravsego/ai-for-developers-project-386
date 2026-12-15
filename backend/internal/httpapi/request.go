@@ -12,7 +12,7 @@ import (
 
 func withJSONObjectBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/meeting-types" {
+		if r.Method != http.MethodPost || (r.URL.Path != "/api/meeting-types" && r.URL.Path != "/api/bookings") {
 			next.ServeHTTP(w, r)
 			return
 		}

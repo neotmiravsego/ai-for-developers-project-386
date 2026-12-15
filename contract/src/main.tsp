@@ -57,6 +57,21 @@ model Slot {
   end: offsetDateTime;
 }
 
+model CreateBookingRequest {
+  @minLength(1)
+  @maxLength(64)
+  @pattern("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+  meetingTypeId: string;
+  start: offsetDateTime;
+}
+
+model Booking {
+  id: string;
+  start: offsetDateTime;
+  end: offsetDateTime;
+  meetingType: MeetingType;
+}
+
 model AvailabilityDay {
   date: plainDate;
   slots: Slot[];
@@ -140,3 +155,21 @@ op listMeetingTypes(): MeetingTypeList | InternalErrorResponse;
 @operationId("getAvailability")
 @get
 op getAvailability(@path id: string): AvailabilityResponse | MeetingTypeNotFoundResponse | InternalErrorResponse;
+
+model CreateBookingResponse {
+  @statusCode statusCode: 201;
+  @body booking: Booking;
+}
+
+model SlotTakenResponse {
+  @statusCode statusCode: 409;
+  @body error: ApiError;
+}
+
+@tag("Bookings")
+@route("/api/bookings")
+@operationId("createBooking")
+@post
+op createBooking(
+  @body body: CreateBookingRequest,
+): CreateBookingResponse | InvalidJsonResponse | MeetingTypeNotFoundResponse | SlotTakenResponse | ValidationFailedResponse | InternalErrorResponse;

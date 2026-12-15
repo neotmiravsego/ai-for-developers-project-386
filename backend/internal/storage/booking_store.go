@@ -9,7 +9,7 @@ import (
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/domain"
 )
 
-// BookingStore reads occupied intervals from SQLite.
+// BookingStore persists bookings and reads occupied intervals from SQLite.
 type BookingStore struct {
 	db *sql.DB
 }

@@ -2,10 +2,16 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import {
   ApiClientError,
+  createBooking,
   getAvailability,
   getMeetingTypeCatalog,
 } from '../api/client'
-import type { AvailabilityDay, MeetingType, Slot } from '../api/generated'
+import type {
+  AvailabilityDay,
+  Booking,
+  MeetingType,
+  Slot,
+} from '../api/generated'
 
 type LoadState = {
   key: string
@@ -47,6 +53,19 @@ function formatSlot(slot: Slot): string {
 
 function AvailabilityPage() {
   const { typeId } = useParams()
+  return <Availability key={typeId} typeId={typeId} />
+}
+
+type BookingState =
+  | { status: 'selecting' }
+  | { status: 'confirming'; slot: Slot; submitting: boolean; message?: string }
+  | { status: 'booked'; booking: Booking }
+
+function Availability({ typeId }: { typeId: string | undefined }) {
+  const [bookingState, setBookingState] = useState<BookingState>({
+    status: 'selecting',
+  })
+  const [notice, setNotice] = useState('')
   const [attempt, setAttempt] = useState(0)
   const requestKey = `${typeId ?? ''}:${attempt}`
   const [loadedState, setState] = useState<LoadState>(initialState)
@@ -85,7 +104,13 @@ function AvailabilityPage() {
           days: availability.days,
           message: '',
         })
-        setSelectedDate(firstAvailableDay?.date ?? '')
+        setSelectedDate((current) =>
+          availability.days.some(
+            (day) => day.date === current && day.slots.length > 0,
+          )
+            ? current
+            : (firstAvailableDay?.date ?? ''),
+        )
       })
       .catch((error: unknown) => {
         if (!active) {
@@ -138,8 +163,112 @@ function AvailabilityPage() {
   const selectedDay = state.days.find((day) => day.date === selectedDate)
   const hasAnySlots = state.days.some((day) => day.slots.length > 0)
 
+  async function confirmBooking() {
+    if (
+      !typeId ||
+      bookingState.status !== 'confirming' ||
+      bookingState.submitting
+    ) {
+      return
+    }
+    const { slot } = bookingState
+    setBookingState({ status: 'confirming', slot, submitting: true })
+    try {
+      const booking = await createBooking({
+        meetingTypeId: typeId,
+        start: slot.start,
+      })
+      setBookingState({ status: 'booked', booking })
+    } catch (error: unknown) {
+      if (error instanceof ApiClientError) {
+        const apiError = error.apiError
+        const conflict = error.status === 409 && apiError?.code === 'slot_taken'
+        const stale =
+          error.status === 422 &&
+          apiError?.code === 'validation_failed' &&
+          typeof apiError.fields?.start === 'string'
+        const missing =
+          error.status === 404 && apiError?.code === 'meeting_type_not_found'
+        if (conflict || stale || missing) {
+          setBookingState({ status: 'selecting' })
+          setNotice(
+            conflict
+              ? 'Это время уже занято. Выберите другое.'
+              : stale
+                ? 'Выбранное время больше недоступно. Выберите другое.'
+                : '',
+          )
+          setAttempt((value) => value + 1)
+          return
+        }
+      }
+      setBookingState({
+        status: 'confirming',
+        slot,
+        submitting: false,
+        message:
+          'Не удалось подтвердить запись. Если ответ потерялся, время уже может быть занято.',
+      })
+    }
+  }
+
+  if (bookingState.status === 'booked') {
+    const { booking } = bookingState
+    return (
+      <section className="card">
+        <h1>Вы записаны</h1>
+        <p>{booking.meetingType.name}</p>
+        <p>
+          {formatCalendarDate(booking.start.slice(0, 10))} —{' '}
+          {formatSlot(booking)}
+        </p>
+        <p>
+          <Link className="button" to="/book">
+            В каталог
+          </Link>
+        </p>
+        <Link className="back-link" to="/">
+          На главную
+        </Link>
+      </section>
+    )
+  }
+
+  if (bookingState.status === 'confirming' && state.meetingType) {
+    const { slot, submitting, message } = bookingState
+    return (
+      <section className="card">
+        <h1>Подтверждение бронирования</h1>
+        <p>{state.meetingType.name}</p>
+        <p>
+          {formatCalendarDate(slot.start.slice(0, 10))} — {formatSlot(slot)}
+        </p>
+        {message && <p role="alert">{message}</p>}
+        <p>
+          <button
+            className="button"
+            type="button"
+            disabled={submitting}
+            onClick={() => void confirmBooking()}
+          >
+            Подтвердить бронирование
+          </button>
+        </p>
+        <button
+          className="slot-button"
+          type="button"
+          disabled={submitting}
+          onClick={() => setBookingState({ status: 'selecting' })}
+        >
+          Изменить время
+        </button>
+      </section>
+    )
+  }
+
   return (
     <section className="card">
+      {notice && <p role="alert">{notice}</p>}
       {state.status === 'loading' && (
         <>
           <h1>Доступность времени</h1>
@@ -226,6 +355,14 @@ function AvailabilityPage() {
                       type="button"
                       className="slot-button"
                       data-slot-start={slot.start}
+                      onClick={() => {
+                        setNotice('')
+                        setBookingState({
+                          status: 'confirming',
+                          slot,
+                          submitting: false,
+                        })
+                      }}
                     >
                       {formatSlot(slot)}
                     </button>
