@@ -3,10 +3,12 @@ import {
   createMeetingType as createMeetingTypeRequest,
   getAvailability as getAvailabilityRequest,
   listMeetingTypes,
+  listUpcomingBookings,
   type ApiError,
   type AvailabilityDay,
   type AvailabilityResponse,
   type Booking,
+  type BookingList,
   type CreateBookingRequest,
   type CreateMeetingTypeRequest,
   type MeetingType,
@@ -177,4 +179,17 @@ export async function createBooking(
 ): Promise<Booking> {
   const result = await createBookingRequest({ client: apiClient, body: input })
   return unwrap(result, isBooking)
+}
+
+function isBookingList(value: unknown): value is BookingList {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const items = (value as Record<string, unknown>).items
+  return Array.isArray(items) && items.every(isBooking)
+}
+
+export async function getUpcomingBookings(): Promise<BookingList> {
+  const result = await listUpcomingBookings({ client: apiClient })
+  return unwrap(result, isBookingList)
 }

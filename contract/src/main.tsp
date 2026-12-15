@@ -72,6 +72,10 @@ model Booking {
   meetingType: MeetingType;
 }
 
+model BookingList {
+  items: Booking[];
+}
+
 model AvailabilityDay {
   date: plainDate;
   slots: Slot[];
@@ -173,3 +177,9 @@ model SlotTakenResponse {
 op createBooking(
   @body body: CreateBookingRequest,
 ): CreateBookingResponse | InvalidJsonResponse | MeetingTypeNotFoundResponse | SlotTakenResponse | ValidationFailedResponse | InternalErrorResponse;
+
+@tag("Bookings")
+@route("/api/bookings")
+@operationId("listUpcomingBookings")
+@get
+op listUpcomingBookings(): BookingList | InternalErrorResponse;

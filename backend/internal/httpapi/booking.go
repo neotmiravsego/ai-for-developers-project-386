@@ -50,12 +50,16 @@ func (h *operationHandler) CreateBooking(ctx context.Context, request api.Create
 	case err != nil:
 		return nil, err
 	}
-	return api.CreateBooking201JSONResponse{
+	return api.CreateBooking201JSONResponse(transportBooking(booking, h.schedule.Timezone)), nil
+}
+
+func transportBooking(booking domain.Booking, location *time.Location) api.Booking {
+	return api.Booking{
 		Id:          booking.ID,
-		Start:       formatOwnerTime(booking.Start, h.schedule.Timezone),
-		End:         formatOwnerTime(booking.End, h.schedule.Timezone),
+		Start:       formatOwnerTime(booking.Start, location),
+		End:         formatOwnerTime(booking.End, location),
 		MeetingType: transportMeetingType(booking.MeetingType),
-	}, nil
+	}
 }
 
 func bookingValidationError(fields map[string]string) api.CreateBooking422JSONResponse {

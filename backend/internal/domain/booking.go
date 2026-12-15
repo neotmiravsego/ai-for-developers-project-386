@@ -23,9 +23,15 @@ type Booking struct {
 	MeetingType MeetingType
 }
 
+// IsUpcoming includes meetings in progress but excludes those ending at now.
+func (b Booking) IsUpcoming(now time.Time) bool {
+	return b.End.After(now)
+}
+
 // BookingRepository reads occupancy and atomically creates bookings.
 type BookingRepository interface {
 	ListBookingsInWindow(ctx context.Context, windowStart, windowEnd time.Time) ([]BookingInterval, error)
+	ListUpcomingBookings(ctx context.Context, now time.Time) ([]Booking, error)
 	// CreateBooking evaluates now only after acquiring the write lock.
 	CreateBooking(ctx context.Context, meetingTypeID string, start time.Time, schedule Schedule, now func() time.Time) (Booking, error)
 }

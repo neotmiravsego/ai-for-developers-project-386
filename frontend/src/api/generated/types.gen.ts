@@ -30,6 +30,10 @@ export type Booking = {
     meetingType: MeetingType;
 };
 
+export type BookingList = {
+    items: Array<Booking>;
+};
+
 export type CreateBookingRequest = {
     meetingTypeId: string;
     start: string;
@@ -61,6 +65,31 @@ export type Slot = {
     start: string;
     end: string;
 };
+
+export type ListUpcomingBookingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/bookings';
+};
+
+export type ListUpcomingBookingsErrors = {
+    /**
+     * Server error
+     */
+    500: ApiError;
+};
+
+export type ListUpcomingBookingsError = ListUpcomingBookingsErrors[keyof ListUpcomingBookingsErrors];
+
+export type ListUpcomingBookingsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: BookingList;
+};
+
+export type ListUpcomingBookingsResponse = ListUpcomingBookingsResponses[keyof ListUpcomingBookingsResponses];
 
 export type CreateBookingData = {
     body: CreateBookingRequest;
