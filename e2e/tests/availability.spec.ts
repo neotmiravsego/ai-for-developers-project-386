@@ -112,9 +112,10 @@ test.describe('guest availability with fixture occupancy', () => {
   test('hides a slot occupied by a fixture booking after reload', async ({
     page,
   }) => {
+    const availabilityPath = '/api/meeting-types/intro/availability'
     const initialPromise = page.waitForResponse(
       (response) =>
-        response.url().endsWith('/api/meeting-types/intro/availability') &&
+        response.url().endsWith(availabilityPath) &&
         response.request().method() === 'GET',
     )
     await page.goto('/book/intro')
@@ -131,13 +132,22 @@ test.describe('guest availability with fixture occupancy', () => {
       bookingStart: chosenSlot.start,
     })
 
-    const refreshedPromise = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/meeting-types/intro/availability') &&
-        response.request().method() === 'GET',
-    )
+    // A response from the old document can still arrive during reload.
+    const refreshedRequestPromise = page
+      .waitForEvent('framenavigated', (frame) => frame === page.mainFrame())
+      .then(() =>
+        page.waitForRequest(
+          (request) =>
+            request.url().endsWith(availabilityPath) &&
+            request.method() === 'GET',
+        ),
+      )
     await page.reload()
-    const refreshedResponse = await refreshedPromise
+    const refreshedRequest = await refreshedRequestPromise
+    const refreshedResponse = await refreshedRequest.response()
+    if (!refreshedResponse) {
+      throw new Error('reloaded availability request received no response')
+    }
     expect(refreshedResponse.status()).toBe(200)
     const refreshedBody =
       (await refreshedResponse.json()) as AvailabilityResponse
