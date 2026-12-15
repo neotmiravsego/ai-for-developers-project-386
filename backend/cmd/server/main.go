@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/domain"
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/httpapi"
@@ -34,7 +35,7 @@ func run() error {
 		}
 	}()
 
-	handler := httpapi.NewRouter(storage.NewMeetingTypeStore(db), schedule)
+	handler := httpapi.NewRouter(storage.NewMeetingTypeStore(db), storage.NewBookingStore(db), schedule, time.Now)
 	addr := ":" + port()
 	log.Printf("backend listening on http://localhost%s", addr)
 	return http.ListenAndServe(addr, handler)

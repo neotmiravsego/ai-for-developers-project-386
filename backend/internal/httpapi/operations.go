@@ -13,7 +13,9 @@ var errCatalogUnavailable = errors.New("meeting type catalog unavailable")
 
 type operationHandler struct {
 	meetingTypes domain.MeetingTypeRepository
+	bookings     domain.BookingRepository
 	schedule     domain.Schedule
+	now          func() time.Time
 }
 
 func (h *operationHandler) GetHealth(_ context.Context, _ api.GetHealthRequestObject) (api.GetHealthResponseObject, error) {
@@ -67,6 +69,49 @@ func (h *operationHandler) CreateMeetingType(ctx context.Context, request api.Cr
 		return nil, err
 	}
 	return api.CreateMeetingType201JSONResponse(transportMeetingType(normalized)), nil
+}
+
+func (h *operationHandler) GetAvailability(ctx context.Context, request api.GetAvailabilityRequestObject) (api.GetAvailabilityResponseObject, error) {
+	if h.meetingTypes == nil || h.bookings == nil {
+		return nil, errCatalogUnavailable
+	}
+	meetingType, found, err := h.meetingTypes.GetMeetingType(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return api.GetAvailability404JSONResponse(api.ApiError{
+			Code:    api.MeetingTypeNotFound,
+			Message: "Тип встречи не найден",
+		}), nil
+	}
+
+	now := h.now()
+	windowStart, windowEnd := domain.BookingWindowBounds(now, h.schedule)
+	busy, err := h.bookings.ListBookingsInWindow(ctx, windowStart, windowEnd)
+	if err != nil {
+		return nil, err
+	}
+	days := domain.BuildAvailability(now, h.schedule, meetingType.DurationMinutes, busy)
+	responseDays := make([]api.AvailabilityDay, 0, len(days))
+	for _, day := range days {
+		slots := make([]api.Slot, 0, len(day.Slots))
+		for _, slot := range day.Slots {
+			slots = append(slots, api.Slot{
+				Start: formatOwnerTime(slot.Start, h.schedule.Timezone),
+				End:   formatOwnerTime(slot.End, h.schedule.Timezone),
+			})
+		}
+		responseDays = append(responseDays, api.AvailabilityDay{
+			Date:  day.Date,
+			Slots: slots,
+		})
+	}
+	return api.GetAvailability200JSONResponse{Days: responseDays}, nil
+}
+
+func formatOwnerTime(value time.Time, location *time.Location) string {
+	return value.In(location).Format("2006-01-02T15:04:05-07:00")
 }
 
 func transportMeetingType(item domain.MeetingType) api.MeetingType {

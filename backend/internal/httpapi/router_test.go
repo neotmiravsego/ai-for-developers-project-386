@@ -5,10 +5,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestHealthEndpoint(t *testing.T) {
-	srv := httptest.NewServer(NewRouter(nil, testSchedule(t)))
+	srv := httptest.NewServer(NewRouter(nil, nil, testSchedule(t), time.Now))
 	t.Cleanup(srv.Close)
 
 	resp, err := http.Get(srv.URL + "/api/health")

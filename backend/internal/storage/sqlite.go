@@ -27,7 +27,18 @@ const meetingTypeSchema = `CREATE TABLE IF NOT EXISTS meeting_types (
 		AND duration_minutes % 15 = 0
 	),
 	created_at TEXT NOT NULL
-);`
+);
+CREATE TABLE IF NOT EXISTS bookings (
+	id TEXT PRIMARY KEY NOT NULL,
+	meeting_type_id TEXT NOT NULL REFERENCES meeting_types(id),
+	start_at TEXT NOT NULL,
+	end_at TEXT NOT NULL,
+	CHECK (end_at > start_at)
+);
+CREATE INDEX IF NOT EXISTS idx_bookings_start_end ON bookings(start_at, end_at);
+CREATE INDEX IF NOT EXISTS idx_bookings_end_start ON bookings(end_at, start_at);`
+
+const storageTimeLayout = "2006-01-02T15:04:05Z"
 
 // OpenSQLite opens an isolated SQLite file and applies the current schema.
 func OpenSQLite(path string) (*sql.DB, error) {
@@ -97,6 +108,27 @@ func isMeetingTypePrimaryKeyConflict(err error) bool {
 	default:
 		return false
 	}
+}
+
+// GetMeetingType returns one meeting type by id.
+func (s *MeetingTypeStore) GetMeetingType(ctx context.Context, id string) (domain.MeetingType, bool, error) {
+	var item domain.MeetingType
+	var createdAt string
+	err := s.db.QueryRowContext(ctx, `SELECT id, name, description, duration_minutes, created_at
+		FROM meeting_types WHERE id = ?`, id).Scan(
+		&item.ID, &item.Name, &item.Description, &item.DurationMinutes, &createdAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.MeetingType{}, false, nil
+	}
+	if err != nil {
+		return domain.MeetingType{}, false, fmt.Errorf("query meeting type: %w", err)
+	}
+	item.CreatedAt, err = time.Parse(time.RFC3339Nano, createdAt)
+	if err != nil {
+		return domain.MeetingType{}, false, fmt.Errorf("parse meeting type creation time: %w", err)
+	}
+	return item, true, nil
 }
 
 // ListMeetingTypes returns the catalog in stable creation order.

@@ -22,5 +22,6 @@ var ErrMeetingTypeExists = errors.New("meeting type already exists")
 // MeetingTypeRepository reads and creates meeting types.
 type MeetingTypeRepository interface {
 	ListMeetingTypes(ctx context.Context) ([]MeetingType, error)
+	GetMeetingType(ctx context.Context, id string) (MeetingType, bool, error)
 	CreateMeetingType(ctx context.Context, item MeetingType) error
 }

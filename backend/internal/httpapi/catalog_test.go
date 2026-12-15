@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/domain"
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/storage"
@@ -21,6 +22,10 @@ type failingMeetingTypeRepository struct{}
 
 func (failingMeetingTypeRepository) ListMeetingTypes(context.Context) ([]domain.MeetingType, error) {
 	return nil, errors.New("secret SQL failure")
+}
+
+func (failingMeetingTypeRepository) GetMeetingType(context.Context, string) (domain.MeetingType, bool, error) {
+	return domain.MeetingType{}, false, errors.New("secret SQL failure")
 }
 
 func (failingMeetingTypeRepository) CreateMeetingType(context.Context, domain.MeetingType) error {
@@ -48,7 +53,7 @@ func openCatalogServer(t *testing.T) (*sql.DB, *httptest.Server) {
 	if err != nil {
 		t.Fatalf("open SQLite: %v", err)
 	}
-	srv := httptest.NewServer(NewRouter(storage.NewMeetingTypeStore(db), testSchedule(t)))
+	srv := httptest.NewServer(NewRouter(storage.NewMeetingTypeStore(db), storage.NewBookingStore(db), testSchedule(t), time.Now))
 	t.Cleanup(func() {
 		srv.Close()
 		if err := db.Close(); err != nil {
@@ -133,7 +138,7 @@ func TestListMeetingTypesFilled(t *testing.T) {
 }
 
 func TestListMeetingTypesStorageFailure(t *testing.T) {
-	srv := httptest.NewServer(NewRouter(failingMeetingTypeRepository{}, testSchedule(t)))
+	srv := httptest.NewServer(NewRouter(failingMeetingTypeRepository{}, storage.NewBookingStore(nil), testSchedule(t), time.Now))
 	t.Cleanup(srv.Close)
 
 	resp := requestAPI(t, http.MethodGet, srv.URL+"/api/meeting-types")

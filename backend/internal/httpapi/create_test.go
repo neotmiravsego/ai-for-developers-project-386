@@ -54,7 +54,7 @@ func openCatalogServerWithSchedule(t *testing.T, schedule domain.Schedule) (*sql
 	if err != nil {
 		t.Fatalf("open SQLite: %v", err)
 	}
-	srv := httptest.NewServer(NewRouter(storage.NewMeetingTypeStore(db), schedule))
+	srv := httptest.NewServer(NewRouter(storage.NewMeetingTypeStore(db), storage.NewBookingStore(db), schedule, time.Now))
 	t.Cleanup(func() {
 		srv.Close()
 		if err := db.Close(); err != nil {
@@ -219,7 +219,7 @@ func TestCreateMeetingTypeUsesNominalWorkingDay(t *testing.T) {
 }
 
 func TestCreateMeetingTypeStorageFailure(t *testing.T) {
-	srv := httptest.NewServer(NewRouter(failingMeetingTypeRepository{}, testSchedule(t)))
+	srv := httptest.NewServer(NewRouter(failingMeetingTypeRepository{}, storage.NewBookingStore(nil), testSchedule(t), time.Now))
 	t.Cleanup(srv.Close)
 
 	resp := postMeetingType(t, srv.URL, `{"id":"intro","name":"Знакомство","durationMinutes":30}`)
