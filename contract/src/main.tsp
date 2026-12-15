@@ -30,6 +30,24 @@ model MeetingType {
   durationMinutes: int32;
 }
 
+model CreateMeetingTypeRequest {
+  @minLength(1)
+  @maxLength(64)
+  @pattern("^[a-z0-9]+(?:-[a-z0-9]+)*$")
+  id: string;
+
+  @minLength(1)
+  @maxLength(80)
+  name: string;
+
+  @maxLength(500)
+  description?: string | null;
+
+  @minValue(15)
+  @maxValue(480)
+  durationMinutes: int32;
+}
+
 model MeetingTypeList {
   items: MeetingType[];
 }
@@ -53,9 +71,29 @@ model ApiError {
   fields?: Record<string>;
 }
 
+model InvalidJsonResponse {
+  @statusCode statusCode: 400;
+  @body error: ApiError;
+}
+
+model MeetingTypeExistsResponse {
+  @statusCode statusCode: 409;
+  @body error: ApiError;
+}
+
+model ValidationFailedResponse {
+  @statusCode statusCode: 422;
+  @body error: ApiError;
+}
+
 model InternalErrorResponse {
   @statusCode statusCode: 500;
   @body error: ApiError;
+}
+
+model CreateMeetingTypeResponse {
+  @statusCode statusCode: 201;
+  @body meetingType: MeetingType;
 }
 
 @tag("Health")
@@ -63,6 +101,14 @@ model InternalErrorResponse {
 @operationId("getHealth")
 @get
 op getHealth(): HealthStatus | InternalErrorResponse;
+
+@tag("MeetingTypes")
+@route("/api/meeting-types")
+@operationId("createMeetingType")
+@post
+op createMeetingType(
+  @body body: CreateMeetingTypeRequest,
+): CreateMeetingTypeResponse | InvalidJsonResponse | MeetingTypeExistsResponse | ValidationFailedResponse | InternalErrorResponse;
 
 @tag("MeetingTypes")
 @route("/api/meeting-types")

@@ -80,6 +80,14 @@ type ApiError struct {
 // ApiErrorCode defines model for ApiErrorCode.
 type ApiErrorCode string
 
+// CreateMeetingTypeRequest defines model for CreateMeetingTypeRequest.
+type CreateMeetingTypeRequest struct {
+	Description     *string `json:"description,omitempty"`
+	DurationMinutes int32   `json:"durationMinutes"`
+	Id              string  `json:"id"`
+	Name            string  `json:"name"`
+}
+
 // HealthStatus defines model for HealthStatus.
 type HealthStatus struct {
 	Status HealthStatusStatus `json:"status"`
@@ -101,6 +109,9 @@ type MeetingTypeList struct {
 	Items []MeetingType `json:"items"`
 }
 
+// CreateMeetingTypeJSONRequestBody defines body for CreateMeetingType for application/json ContentType.
+type CreateMeetingTypeJSONRequestBody = CreateMeetingTypeRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
@@ -109,6 +120,9 @@ type ServerInterface interface {
 
 	// (GET /api/meeting-types)
 	ListMeetingTypes(w http.ResponseWriter, r *http.Request)
+
+	// (POST /api/meeting-types)
+	CreateMeetingType(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -139,6 +153,20 @@ func (siw *ServerInterfaceWrapper) ListMeetingTypes(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMeetingTypes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMeetingType operation middleware
+func (siw *ServerInterfaceWrapper) CreateMeetingType(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMeetingType(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -270,6 +298,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types", wrapper.ListMeetingTypes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/meeting-types", wrapper.CreateMeetingType)
 
 	return m
 }
@@ -344,6 +373,84 @@ func (response ListMeetingTypes500JSONResponse) VisitListMeetingTypesResponse(w 
 	return err
 }
 
+type CreateMeetingTypeRequestObject struct {
+	Body *CreateMeetingTypeJSONRequestBody
+}
+
+type CreateMeetingTypeResponseObject interface {
+	VisitCreateMeetingTypeResponse(w http.ResponseWriter) error
+}
+
+type CreateMeetingType201JSONResponse MeetingType
+
+func (response CreateMeetingType201JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType400JSONResponse ApiError
+
+func (response CreateMeetingType400JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType409JSONResponse ApiError
+
+func (response CreateMeetingType409JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType422JSONResponse ApiError
+
+func (response CreateMeetingType422JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMeetingType500JSONResponse ApiError
+
+func (response CreateMeetingType500JSONResponse) VisitCreateMeetingTypeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
@@ -352,6 +459,9 @@ type StrictServerInterface interface {
 
 	// (GET /api/meeting-types)
 	ListMeetingTypes(ctx context.Context, request ListMeetingTypesRequestObject) (ListMeetingTypesResponseObject, error)
+
+	// (POST /api/meeting-types)
+	CreateMeetingType(ctx context.Context, request CreateMeetingTypeRequestObject) (CreateMeetingTypeResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -424,6 +534,37 @@ func (sh *strictHandler) ListMeetingTypes(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListMeetingTypesResponseObject); ok {
 		if err := validResponse.VisitListMeetingTypesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateMeetingType operation middleware
+func (sh *strictHandler) CreateMeetingType(w http.ResponseWriter, r *http.Request) {
+	var request CreateMeetingTypeRequestObject
+
+	var body CreateMeetingTypeJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateMeetingType(ctx, request.(CreateMeetingTypeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateMeetingType")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateMeetingTypeResponseObject); ok {
+		if err := validResponse.VisitCreateMeetingTypeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

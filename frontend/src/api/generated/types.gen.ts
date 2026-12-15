@@ -14,6 +14,13 @@ export type ApiError = {
 
 export type ApiErrorCode = 'invalid_json' | 'invalid_query' | 'invalid_cursor' | 'not_found' | 'meeting_type_not_found' | 'method_not_allowed' | 'meeting_type_exists' | 'slot_taken' | 'validation_failed' | 'internal_error';
 
+export type CreateMeetingTypeRequest = {
+    id: string;
+    name: string;
+    description?: string | null;
+    durationMinutes: number;
+};
+
 export type HealthStatus = {
     status: 'ok';
 };
@@ -78,3 +85,40 @@ export type ListMeetingTypesResponses = {
 };
 
 export type ListMeetingTypesResponse = ListMeetingTypesResponses[keyof ListMeetingTypesResponses];
+
+export type CreateMeetingTypeData = {
+    body: CreateMeetingTypeRequest;
+    path?: never;
+    query?: never;
+    url: '/api/meeting-types';
+};
+
+export type CreateMeetingTypeErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ApiError;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: ApiError;
+    /**
+     * Client error
+     */
+    422: ApiError;
+    /**
+     * Server error
+     */
+    500: ApiError;
+};
+
+export type CreateMeetingTypeError = CreateMeetingTypeErrors[keyof CreateMeetingTypeErrors];
+
+export type CreateMeetingTypeResponses = {
+    /**
+     * The request has succeeded and a new resource has been created as a result.
+     */
+    201: MeetingType;
+};
+
+export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
