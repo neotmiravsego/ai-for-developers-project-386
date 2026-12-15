@@ -79,10 +79,15 @@ function BookPage() {
       {catalog.status === 'ready' && catalog.items.length > 0 && (
         <ul className="meeting-list">
           {catalog.items.map((item) => (
-            <li className="meeting-card" key={item.id}>
-              <h2>{item.name}</h2>
-              {item.description && <p>{item.description}</p>}
-              <p className="meeting-duration">{item.durationMinutes} минут</p>
+            <li key={item.id}>
+              <Link
+                className="meeting-card meeting-card--link"
+                to={`/book/${item.id}`}
+              >
+                <h2>{item.name}</h2>
+                {item.description && <p>{item.description}</p>}
+                <p className="meeting-duration">{item.durationMinutes} минут</p>
+              </Link>
             </li>
           ))}
         </ul>

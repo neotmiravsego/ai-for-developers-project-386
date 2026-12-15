@@ -1,10 +1,14 @@
 import {
   createMeetingType as createMeetingTypeRequest,
+  getAvailability as getAvailabilityRequest,
   listMeetingTypes,
   type ApiError,
+  type AvailabilityDay,
+  type AvailabilityResponse,
   type CreateMeetingTypeRequest,
   type MeetingType,
   type MeetingTypeList,
+  type Slot,
 } from './generated'
 import { apiClient } from './runtime'
 
@@ -65,6 +69,36 @@ function isMeetingTypeList(value: unknown): value is MeetingTypeList {
   return Array.isArray(items) && items.every(isMeetingType)
 }
 
+function isSlot(value: unknown): value is Slot {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const candidate = value as Record<string, unknown>
+  return (
+    typeof candidate.start === 'string' && typeof candidate.end === 'string'
+  )
+}
+
+function isAvailabilityDay(value: unknown): value is AvailabilityDay {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const candidate = value as Record<string, unknown>
+  return (
+    typeof candidate.date === 'string' &&
+    Array.isArray(candidate.slots) &&
+    candidate.slots.every(isSlot)
+  )
+}
+
+function isAvailabilityResponse(value: unknown): value is AvailabilityResponse {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const days = (value as Record<string, unknown>).days
+  return Array.isArray(days) && days.every(isAvailabilityDay)
+}
+
 export function unwrap<T>(
   result: SDKResult<T>,
   isExpectedData: (value: unknown) => value is T,
@@ -113,4 +147,14 @@ export async function createMeetingType(
     body: input,
   })
   return unwrap(result, isMeetingType)
+}
+
+export async function getAvailability(
+  meetingTypeId: string,
+): Promise<AvailabilityResponse> {
+  const result = await getAvailabilityRequest({
+    client: apiClient,
+    path: { id: meetingTypeId },
+  })
+  return unwrap(result, isAvailabilityResponse)
 }
