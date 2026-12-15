@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/domain"
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/httpapi"
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/storage"
 )
@@ -18,6 +19,11 @@ func main() {
 }
 
 func run() error {
+	schedule, err := domain.LoadSchedule(os.LookupEnv)
+	if err != nil {
+		return fmt.Errorf("load schedule configuration: %w", err)
+	}
+
 	db, err := storage.OpenSQLite(databasePath())
 	if err != nil {
 		return fmt.Errorf("initialize database: %w", err)
@@ -28,7 +34,7 @@ func run() error {
 		}
 	}()
 
-	handler := httpapi.NewRouter(storage.NewMeetingTypeStore(db))
+	handler := httpapi.NewRouter(storage.NewMeetingTypeStore(db), schedule)
 	addr := ":" + port()
 	log.Printf("backend listening on http://localhost%s", addr)
 	return http.ListenAndServe(addr, handler)

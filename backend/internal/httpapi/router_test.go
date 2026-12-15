@@ -8,7 +8,7 @@ import (
 )
 
 func TestHealthEndpoint(t *testing.T) {
-	srv := httptest.NewServer(NewRouter(nil))
+	srv := httptest.NewServer(NewRouter(nil, testSchedule(t)))
 	t.Cleanup(srv.Close)
 
 	resp, err := http.Get(srv.URL + "/api/health")

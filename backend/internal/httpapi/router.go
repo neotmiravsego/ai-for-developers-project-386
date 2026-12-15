@@ -9,13 +9,13 @@ import (
 )
 
 // NewRouter builds the generated operation router and its HTTP contract wrapper.
-func NewRouter(meetingTypes domain.MeetingTypeRepository) http.Handler {
-	operations := &operationHandler{meetingTypes: meetingTypes}
+func NewRouter(meetingTypes domain.MeetingTypeRepository, schedule domain.Schedule) http.Handler {
+	operations := &operationHandler{meetingTypes: meetingTypes, schedule: schedule}
 	strict := api.NewStrictHandlerWithOptions(operations, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  handleRequestError,
 		ResponseErrorHandlerFunc: handleResponseError,
 	})
 	mux := http.NewServeMux()
 	generated := api.HandlerFromMux(strict, mux)
-	return withHTTPContract(generated)
+	return withHTTPContract(withJSONObjectBody(generated))
 }

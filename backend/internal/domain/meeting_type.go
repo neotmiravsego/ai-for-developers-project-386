@@ -3,6 +3,7 @@ package domain
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -15,7 +16,11 @@ type MeetingType struct {
 	CreatedAt       time.Time
 }
 
-// MeetingTypeRepository reads the meeting type catalog.
+// ErrMeetingTypeExists reports a primary-key conflict for an owner-provided id.
+var ErrMeetingTypeExists = errors.New("meeting type already exists")
+
+// MeetingTypeRepository reads and creates meeting types.
 type MeetingTypeRepository interface {
 	ListMeetingTypes(ctx context.Context) ([]MeetingType, error)
+	CreateMeetingType(ctx context.Context, item MeetingType) error
 }

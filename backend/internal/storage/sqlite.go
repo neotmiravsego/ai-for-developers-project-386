@@ -4,19 +4,21 @@ package storage
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"time"
 
-	_ "modernc.org/sqlite" // Register the pure-Go SQLite database/sql driver.
+	sqlite "modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/domain"
 )
 
 const meetingTypeSchema = `CREATE TABLE IF NOT EXISTS meeting_types (
-	id TEXT PRIMARY KEY,
+	id TEXT PRIMARY KEY NOT NULL,
 	name TEXT NOT NULL,
 	description TEXT NOT NULL,
 	duration_minutes INTEGER NOT NULL CHECK (
@@ -68,6 +70,33 @@ type MeetingTypeStore struct {
 // NewMeetingTypeStore creates a SQLite meeting type repository.
 func NewMeetingTypeStore(db *sql.DB) *MeetingTypeStore {
 	return &MeetingTypeStore{db: db}
+}
+
+// CreateMeetingType inserts a new meeting type and preserves primary-key conflicts.
+func (s *MeetingTypeStore) CreateMeetingType(ctx context.Context, item domain.MeetingType) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO meeting_types
+		(id, name, description, duration_minutes, created_at) VALUES (?, ?, ?, ?, ?)`,
+		item.ID, item.Name, item.Description, item.DurationMinutes, item.CreatedAt.UTC().Format(time.RFC3339Nano))
+	if isMeetingTypePrimaryKeyConflict(err) {
+		return domain.ErrMeetingTypeExists
+	}
+	if err != nil {
+		return fmt.Errorf("insert meeting type: %w", err)
+	}
+	return nil
+}
+
+func isMeetingTypePrimaryKeyConflict(err error) bool {
+	var sqliteError *sqlite.Error
+	if !errors.As(err, &sqliteError) {
+		return false
+	}
+	switch sqliteError.Code() {
+	case sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY, sqlite3.SQLITE_CONSTRAINT_UNIQUE:
+		return true
+	default:
+		return false
+	}
 }
 
 // ListMeetingTypes returns the catalog in stable creation order.

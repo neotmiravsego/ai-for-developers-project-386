@@ -23,6 +23,19 @@ func (failingMeetingTypeRepository) ListMeetingTypes(context.Context) ([]domain.
 	return nil, errors.New("secret SQL failure")
 }
 
+func (failingMeetingTypeRepository) CreateMeetingType(context.Context, domain.MeetingType) error {
+	return errors.New("secret SQL failure")
+}
+
+func testSchedule(t *testing.T) domain.Schedule {
+	t.Helper()
+	schedule, err := domain.LoadSchedule(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatalf("load default schedule: %v", err)
+	}
+	return schedule
+}
+
 type apiResponse struct {
 	status int
 	header http.Header
@@ -35,7 +48,7 @@ func openCatalogServer(t *testing.T) (*sql.DB, *httptest.Server) {
 	if err != nil {
 		t.Fatalf("open SQLite: %v", err)
 	}
-	srv := httptest.NewServer(NewRouter(storage.NewMeetingTypeStore(db)))
+	srv := httptest.NewServer(NewRouter(storage.NewMeetingTypeStore(db), testSchedule(t)))
 	t.Cleanup(func() {
 		srv.Close()
 		if err := db.Close(); err != nil {
@@ -120,7 +133,7 @@ func TestListMeetingTypesFilled(t *testing.T) {
 }
 
 func TestListMeetingTypesStorageFailure(t *testing.T) {
-	srv := httptest.NewServer(NewRouter(failingMeetingTypeRepository{}))
+	srv := httptest.NewServer(NewRouter(failingMeetingTypeRepository{}, testSchedule(t)))
 	t.Cleanup(srv.Close)
 
 	resp := requestAPI(t, http.MethodGet, srv.URL+"/api/meeting-types")
@@ -150,7 +163,7 @@ func TestRoutingErrors(t *testing.T) {
 		allow  string
 	}{
 		{name: "unknown route", method: http.MethodGet, path: "/api/unknown", status: http.StatusNotFound, code: "not_found"},
-		{name: "wrong method", method: http.MethodPost, path: "/api/meeting-types", status: http.StatusMethodNotAllowed, code: "method_not_allowed", allow: "GET, HEAD"},
+		{name: "wrong method", method: http.MethodPut, path: "/api/meeting-types", status: http.StatusMethodNotAllowed, code: "method_not_allowed", allow: "GET, HEAD, POST"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			resp := requestAPI(t, test.method, srv.URL+test.path)

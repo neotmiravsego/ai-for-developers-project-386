@@ -14,6 +14,10 @@ func handleRequestError(w http.ResponseWriter, _ *http.Request, _ error) {
 	writeAPIError(w, http.StatusBadRequest, api.InvalidJson, "Некорректный JSON")
 }
 
+func invalidJSONError() api.ApiError {
+	return api.ApiError{Code: api.InvalidJson, Message: "Некорректный JSON"}
+}
+
 func handleResponseError(w http.ResponseWriter, _ *http.Request, _ error) {
 	writeAPIError(w, http.StatusInternalServerError, api.InternalError, "Внутренняя ошибка сервера")
 }
