@@ -3,6 +3,7 @@ import {
   createMeetingType as createMeetingTypeRequest,
   getAvailability as getAvailabilityRequest,
   listMeetingTypes,
+  listPastBookings,
   type ApiError,
   type AvailabilityDay,
   type AvailabilityResponse,
@@ -11,6 +12,7 @@ import {
   type CreateMeetingTypeRequest,
   type MeetingType,
   type MeetingTypeList,
+  type PastBookingList,
   type Slot,
 } from './generated'
 import { apiClient } from './runtime'
@@ -177,4 +179,29 @@ export async function createBooking(
 ): Promise<Booking> {
   const result = await createBookingRequest({ client: apiClient, body: input })
   return unwrap(result, isBooking)
+}
+
+function isPastBookingList(value: unknown): value is PastBookingList {
+  if (typeof value !== 'object' || value === null) {
+    return false
+  }
+  const { items, nextCursor } = value as Record<string, unknown>
+  return (
+    Array.isArray(items) &&
+    items.every(isBooking) &&
+    (nextCursor === null ||
+      (typeof nextCursor === 'string' && nextCursor !== ''))
+  )
+}
+
+export async function getPastBookings(
+  cursor?: string,
+  signal?: AbortSignal,
+): Promise<PastBookingList> {
+  const result = await listPastBookings({
+    client: apiClient,
+    query: cursor === undefined ? undefined : { cursor },
+    signal,
+  })
+  return unwrap(result, isPastBookingList)
 }

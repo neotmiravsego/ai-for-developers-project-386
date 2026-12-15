@@ -173,3 +173,29 @@ model SlotTakenResponse {
 op createBooking(
   @body body: CreateBookingRequest,
 ): CreateBookingResponse | InvalidJsonResponse | MeetingTypeNotFoundResponse | SlotTakenResponse | ValidationFailedResponse | InternalErrorResponse;
+
+model PastBookingList {
+  items: Booking[];
+  nextCursor: string | null;
+}
+
+model InvalidPastBookingQueryResponse {
+  @statusCode statusCode: 400;
+  @body error: ApiError;
+}
+
+// Go binds the decimal text so large positive integers can be capped, not rejected on overflow.
+@extension("x-go-type", "string")
+@minValue(1)
+scalar PastBookingLimit extends integer;
+
+@tag("Bookings")
+@route("/api/bookings/past")
+@operationId("listPastBookings")
+@get
+op listPastBookings(
+  @doc("Page size. The server caps values above 100.")
+  @query limit?: PastBookingLimit = 20,
+  @doc("Opaque continuation cursor from the previous page.")
+  @query cursor?: string,
+): PastBookingList | InvalidPastBookingQueryResponse | InternalErrorResponse;

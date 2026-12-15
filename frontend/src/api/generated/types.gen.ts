@@ -57,6 +57,13 @@ export type MeetingTypeList = {
     items: Array<MeetingType>;
 };
 
+export type PastBookingLimit = number;
+
+export type PastBookingList = {
+    items: Array<Booking>;
+    nextCursor: string | null;
+};
+
 export type Slot = {
     start: string;
     end: string;
@@ -102,6 +109,44 @@ export type CreateBookingResponses = {
 };
 
 export type CreateBookingResponse = CreateBookingResponses[keyof CreateBookingResponses];
+
+export type ListPastBookingsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Page size. The server caps values above 100.
+         */
+        limit?: PastBookingLimit;
+        /**
+         * Opaque continuation cursor from the previous page.
+         */
+        cursor?: string;
+    };
+    url: '/api/bookings/past';
+};
+
+export type ListPastBookingsErrors = {
+    /**
+     * The server could not understand the request due to invalid syntax.
+     */
+    400: ApiError;
+    /**
+     * Server error
+     */
+    500: ApiError;
+};
+
+export type ListPastBookingsError = ListPastBookingsErrors[keyof ListPastBookingsErrors];
+
+export type ListPastBookingsResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: PastBookingList;
+};
+
+export type ListPastBookingsResponse = ListPastBookingsResponses[keyof ListPastBookingsResponses];
 
 export type GetHealthData = {
     body?: never;

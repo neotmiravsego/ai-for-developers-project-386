@@ -17,7 +17,7 @@ const fixtureTimeLayout = "2006-01-02T15:04:05Z"
 
 func main() {
 	databasePath := flag.String("db", "", "path to the test SQLite database")
-	fixture := flag.String("fixture", "empty", "fixture to load: empty, catalog or empty-window")
+	fixture := flag.String("fixture", "empty", "fixture to load: empty, catalog, empty-window or past-bookings")
 	bookingType := flag.String("booking-type", "", "meeting type id for an optional fixture booking")
 	bookingStart := flag.String("booking-start", "", "RFC3339 start for an optional fixture booking")
 	flag.Parse()
@@ -30,7 +30,7 @@ func run(databasePath string, fixture string, bookingType string, bookingStart s
 	if databasePath == "" {
 		return fmt.Errorf("db path is required")
 	}
-	if fixture != "empty" && fixture != "catalog" && fixture != "empty-window" {
+	if fixture != "empty" && fixture != "catalog" && fixture != "empty-window" && fixture != "past-bookings" {
 		return fmt.Errorf("unknown fixture %q", fixture)
 	}
 	if (bookingType == "") != (bookingStart == "") {
@@ -68,11 +68,20 @@ func run(databasePath string, fixture string, bookingType string, bookingStart s
 	if _, err := tx.Exec(`DELETE FROM meeting_types`); err != nil {
 		return fmt.Errorf("reset meeting types: %w", err)
 	}
-	if fixture == "catalog" || fixture == "empty-window" {
+	if fixture != "empty" {
 		if _, err := tx.Exec(
 			`INSERT INTO meeting_types (id, name, description, duration_minutes, created_at) VALUES ('intro', 'Знакомство', '', 30, '2026-01-01T10:00:00Z')`,
 		); err != nil {
 			return fmt.Errorf("insert catalog fixture: %w", err)
+		}
+	}
+	if fixture == "past-bookings" {
+		first := time.Date(2020, time.January, 1, 10, 0, 0, 0, time.UTC)
+		for i := range 21 {
+			start := first.AddDate(0, 0, i)
+			if err := insertBooking(tx, fmt.Sprintf("fixture-past-%02d", i+1), "intro", start, start.Add(30*time.Minute)); err != nil {
+				return err
+			}
 		}
 	}
 	if fixture == "empty-window" {

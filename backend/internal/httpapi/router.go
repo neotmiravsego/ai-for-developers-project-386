@@ -25,11 +25,14 @@ func NewRouter(
 		schedule:     schedule,
 		now:          now,
 	}
-	strict := api.NewStrictHandlerWithOptions(operations, nil, api.StrictHTTPServerOptions{
+	strict := api.NewStrictHandlerWithOptions(operations, []api.StrictMiddlewareFunc{rejectMalformedPastQuery}, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  handleRequestError,
 		ResponseErrorHandlerFunc: handleResponseError,
 	})
 	mux := http.NewServeMux()
-	generated := api.HandlerFromMux(strict, mux)
+	generated := api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
+		BaseRouter:       mux,
+		ErrorHandlerFunc: handleQueryBindingError,
+	})
 	return withHTTPContract(withJSONObjectBody(generated))
 }

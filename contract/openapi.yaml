@@ -56,6 +56,47 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateBookingRequest'
+  /api/bookings/past:
+    get:
+      operationId: listPastBookings
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          description: Page size. The server caps values above 100.
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/PastBookingLimit'
+            default: 20
+          explode: false
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque continuation cursor from the previous page.
+          schema:
+            type: string
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PastBookingList'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      tags:
+        - Bookings
   /api/health:
     get:
       operationId: getHealth
@@ -317,6 +358,23 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MeetingType'
+    PastBookingLimit:
+      type: integer
+      minimum: 1
+      x-go-type: string
+    PastBookingList:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Booking'
+        nextCursor:
+          type: string
+          nullable: true
     Slot:
       type: object
       required:

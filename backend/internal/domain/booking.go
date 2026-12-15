@@ -23,9 +23,11 @@ type Booking struct {
 	MeetingType MeetingType
 }
 
-// BookingRepository reads occupancy and atomically creates bookings.
+// BookingRepository reads occupancy and history and atomically creates bookings.
 type BookingRepository interface {
 	ListBookingsInWindow(ctx context.Context, windowStart, windowEnd time.Time) ([]BookingInterval, error)
+	// ListPastBookings takes a positive page size and returns an optional continuation key.
+	ListPastBookings(ctx context.Context, now time.Time, limit int, cursor *BookingCursor) ([]Booking, *BookingCursor, error)
 	// CreateBooking evaluates now only after acquiring the write lock.
 	CreateBooking(ctx context.Context, meetingTypeID string, start time.Time, schedule Schedule, now func() time.Time) (Booking, error)
 }

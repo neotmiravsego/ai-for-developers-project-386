@@ -7,6 +7,7 @@ import {
   getMeetingTypeCatalog,
 } from '../api/client'
 import type { MeetingType } from '../api/generated'
+import { PastBookingsSection } from './PastBookingsSection'
 
 type FieldName = 'id' | 'name' | 'description' | 'durationMinutes'
 
@@ -306,6 +307,8 @@ function OwnerPage() {
           </ul>
         )}
       </section>
+
+      <PastBookingsSection />
 
       <Link className="back-link" to="/">
         На главную

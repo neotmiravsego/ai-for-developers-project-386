@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 
@@ -136,10 +137,28 @@ type MeetingTypeList struct {
 	Items []MeetingType `json:"items"`
 }
 
+// PastBookingLimit defines model for PastBookingLimit.
+type PastBookingLimit = string
+
+// PastBookingList defines model for PastBookingList.
+type PastBookingList struct {
+	Items      []Booking `json:"items"`
+	NextCursor *string   `json:"nextCursor"`
+}
+
 // Slot defines model for Slot.
 type Slot struct {
 	End   string `json:"end"`
 	Start string `json:"start"`
+}
+
+// ListPastBookingsParams defines parameters for ListPastBookings.
+type ListPastBookingsParams struct {
+	// Limit Page size. The server caps values above 100.
+	Limit *PastBookingLimit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Opaque continuation cursor from the previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // CreateBookingJSONRequestBody defines body for CreateBooking for application/json ContentType.
@@ -153,6 +172,9 @@ type ServerInterface interface {
 
 	// (POST /api/bookings)
 	CreateBooking(w http.ResponseWriter, r *http.Request)
+
+	// (GET /api/bookings/past)
+	ListPastBookings(w http.ResponseWriter, r *http.Request, params ListPastBookingsParams)
 
 	// (GET /api/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -181,6 +203,52 @@ func (siw *ServerInterfaceWrapper) CreateBooking(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateBooking(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPastBookings operation middleware
+func (siw *ServerInterfaceWrapper) ListPastBookings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPastBookingsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPastBookings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -379,6 +447,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/bookings", wrapper.CreateBooking)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/bookings/past", wrapper.ListPastBookings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types", wrapper.ListMeetingTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/meeting-types", wrapper.CreateMeetingType)
@@ -468,6 +537,56 @@ func (response CreateBooking422JSONResponse) VisitCreateBookingResponse(w http.R
 type CreateBooking500JSONResponse ApiError
 
 func (response CreateBooking500JSONResponse) VisitCreateBookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPastBookingsRequestObject struct {
+	Params ListPastBookingsParams
+}
+
+type ListPastBookingsResponseObject interface {
+	VisitListPastBookingsResponse(w http.ResponseWriter) error
+}
+
+type ListPastBookings200JSONResponse PastBookingList
+
+func (response ListPastBookings200JSONResponse) VisitListPastBookingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPastBookings400JSONResponse ApiError
+
+func (response ListPastBookings400JSONResponse) VisitListPastBookingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPastBookings500JSONResponse ApiError
+
+func (response ListPastBookings500JSONResponse) VisitListPastBookingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -683,6 +802,9 @@ type StrictServerInterface interface {
 	// (POST /api/bookings)
 	CreateBooking(ctx context.Context, request CreateBookingRequestObject) (CreateBookingResponseObject, error)
 
+	// (GET /api/bookings/past)
+	ListPastBookings(ctx context.Context, request ListPastBookingsRequestObject) (ListPastBookingsResponseObject, error)
+
 	// (GET /api/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
 
@@ -749,6 +871,32 @@ func (sh *strictHandler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateBookingResponseObject); ok {
 		if err := validResponse.VisitCreateBookingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPastBookings operation middleware
+func (sh *strictHandler) ListPastBookings(w http.ResponseWriter, r *http.Request, params ListPastBookingsParams) {
+	var request ListPastBookingsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListPastBookings(ctx, request.(ListPastBookingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPastBookings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPastBookingsResponseObject); ok {
+		if err := validResponse.VisitListPastBookingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

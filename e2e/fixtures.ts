@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { resolve } from 'node:path'
 
-export type FixtureName = 'empty' | 'catalog' | 'empty-window'
+export type FixtureName = 'empty' | 'catalog' | 'empty-window' | 'past-bookings'
 
 type FixtureOptions = {
   bookingType?: string
