@@ -1,6 +1,8 @@
 import {
+  createMeetingType as createMeetingTypeRequest,
   listMeetingTypes,
   type ApiError,
+  type CreateMeetingTypeRequest,
   type MeetingType,
   type MeetingTypeList,
 } from './generated'
@@ -101,4 +103,14 @@ export function unwrap<T>(
 export async function getMeetingTypeCatalog(): Promise<MeetingTypeList> {
   const result = await listMeetingTypes({ client: apiClient })
   return unwrap(result, isMeetingTypeList)
+}
+
+export async function createMeetingType(
+  input: CreateMeetingTypeRequest,
+): Promise<MeetingType> {
+  const result = await createMeetingTypeRequest({
+    client: apiClient,
+    body: input,
+  })
+  return unwrap(result, isMeetingType)
 }

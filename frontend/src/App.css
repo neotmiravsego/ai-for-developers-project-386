@@ -155,7 +155,8 @@
   background: var(--bg);
 }
 
-.meeting-card h2 {
+.meeting-card h2,
+.meeting-card h3 {
   margin: 0 0 8px;
   color: var(--text-h);
   font-size: 22px;
@@ -165,6 +166,95 @@
   margin-top: 12px;
   color: var(--text-h);
   font-weight: 600;
+}
+
+.meeting-id {
+  margin-top: 6px;
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.owner-section {
+  margin-bottom: 28px;
+}
+
+.owner-section + .owner-section {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.owner-section h2 {
+  margin: 0 0 16px;
+  color: var(--text-h);
+  font-size: 24px;
+}
+
+.owner-form {
+  display: grid;
+  gap: 16px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field label {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.field textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.field input:focus-visible,
+.field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.field input[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
+.field-hint {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.field-error {
+  color: #dc2626;
+  font-size: 14px;
+}
+
+.form-message {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+}
+
+.form-message--success {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.form-message--error {
+  background: rgba(220, 38, 38, 0.12);
+  color: #b91c1c;
 }
 
 .back-link {
