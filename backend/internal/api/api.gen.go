@@ -11,6 +11,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+
+	"github.com/oapi-codegen/runtime"
 )
 
 // Defines values for ApiErrorCode.
@@ -80,6 +82,17 @@ type ApiError struct {
 // ApiErrorCode defines model for ApiErrorCode.
 type ApiErrorCode string
 
+// AvailabilityDay defines model for AvailabilityDay.
+type AvailabilityDay struct {
+	Date  string `json:"date"`
+	Slots []Slot `json:"slots"`
+}
+
+// AvailabilityResponse defines model for AvailabilityResponse.
+type AvailabilityResponse struct {
+	Days []AvailabilityDay `json:"days"`
+}
+
 // CreateMeetingTypeRequest defines model for CreateMeetingTypeRequest.
 type CreateMeetingTypeRequest struct {
 	Description     *string `json:"description,omitempty"`
@@ -109,6 +122,12 @@ type MeetingTypeList struct {
 	Items []MeetingType `json:"items"`
 }
 
+// Slot defines model for Slot.
+type Slot struct {
+	End   string `json:"end"`
+	Start string `json:"start"`
+}
+
 // CreateMeetingTypeJSONRequestBody defines body for CreateMeetingType for application/json ContentType.
 type CreateMeetingTypeJSONRequestBody = CreateMeetingTypeRequest
 
@@ -123,6 +142,9 @@ type ServerInterface interface {
 
 	// (POST /api/meeting-types)
 	CreateMeetingType(w http.ResponseWriter, r *http.Request)
+
+	// (GET /api/meeting-types/{id}/availability)
+	GetAvailability(w http.ResponseWriter, r *http.Request, id string)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -167,6 +189,32 @@ func (siw *ServerInterfaceWrapper) CreateMeetingType(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateMeetingType(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAvailability operation middleware
+func (siw *ServerInterfaceWrapper) GetAvailability(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAvailability(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -299,6 +347,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types", wrapper.ListMeetingTypes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/meeting-types", wrapper.CreateMeetingType)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/meeting-types/{id}/availability", wrapper.GetAvailability)
 
 	return m
 }
@@ -451,6 +500,56 @@ func (response CreateMeetingType500JSONResponse) VisitCreateMeetingTypeResponse(
 	return err
 }
 
+type GetAvailabilityRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetAvailabilityResponseObject interface {
+	VisitGetAvailabilityResponse(w http.ResponseWriter) error
+}
+
+type GetAvailability200JSONResponse AvailabilityResponse
+
+func (response GetAvailability200JSONResponse) VisitGetAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAvailability404JSONResponse ApiError
+
+func (response GetAvailability404JSONResponse) VisitGetAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAvailability500JSONResponse ApiError
+
+func (response GetAvailability500JSONResponse) VisitGetAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
@@ -462,6 +561,9 @@ type StrictServerInterface interface {
 
 	// (POST /api/meeting-types)
 	CreateMeetingType(ctx context.Context, request CreateMeetingTypeRequestObject) (CreateMeetingTypeResponseObject, error)
+
+	// (GET /api/meeting-types/{id}/availability)
+	GetAvailability(ctx context.Context, request GetAvailabilityRequestObject) (GetAvailabilityResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -565,6 +667,32 @@ func (sh *strictHandler) CreateMeetingType(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateMeetingTypeResponseObject); ok {
 		if err := validResponse.VisitCreateMeetingTypeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAvailability operation middleware
+func (sh *strictHandler) GetAvailability(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetAvailabilityRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAvailability(ctx, request.(GetAvailabilityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAvailability")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAvailabilityResponseObject); ok {
+		if err := validResponse.VisitGetAvailabilityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

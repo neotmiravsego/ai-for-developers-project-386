@@ -52,6 +52,20 @@ model MeetingTypeList {
   items: MeetingType[];
 }
 
+model Slot {
+  start: offsetDateTime;
+  end: offsetDateTime;
+}
+
+model AvailabilityDay {
+  date: plainDate;
+  slots: Slot[];
+}
+
+model AvailabilityResponse {
+  days: AvailabilityDay[];
+}
+
 enum ApiErrorCode {
   invalidJson: "invalid_json",
   invalidQuery: "invalid_query",
@@ -73,6 +87,11 @@ model ApiError {
 
 model InvalidJsonResponse {
   @statusCode statusCode: 400;
+  @body error: ApiError;
+}
+
+model MeetingTypeNotFoundResponse {
+  @statusCode statusCode: 404;
   @body error: ApiError;
 }
 
@@ -115,3 +134,9 @@ op createMeetingType(
 @operationId("listMeetingTypes")
 @get
 op listMeetingTypes(): MeetingTypeList | InternalErrorResponse;
+
+@tag("MeetingTypes")
+@route("/api/meeting-types/{id}/availability")
+@operationId("getAvailability")
+@get
+op getAvailability(@path id: string): AvailabilityResponse | MeetingTypeNotFoundResponse | InternalErrorResponse;

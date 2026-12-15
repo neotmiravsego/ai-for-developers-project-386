@@ -14,6 +14,15 @@ export type ApiError = {
 
 export type ApiErrorCode = 'invalid_json' | 'invalid_query' | 'invalid_cursor' | 'not_found' | 'meeting_type_not_found' | 'method_not_allowed' | 'meeting_type_exists' | 'slot_taken' | 'validation_failed' | 'internal_error';
 
+export type AvailabilityDay = {
+    date: string;
+    slots: Array<Slot>;
+};
+
+export type AvailabilityResponse = {
+    days: Array<AvailabilityDay>;
+};
+
 export type CreateMeetingTypeRequest = {
     id: string;
     name: string;
@@ -34,6 +43,11 @@ export type MeetingType = {
 
 export type MeetingTypeList = {
     items: Array<MeetingType>;
+};
+
+export type Slot = {
+    start: string;
+    end: string;
 };
 
 export type GetHealthData = {
@@ -122,3 +136,34 @@ export type CreateMeetingTypeResponses = {
 };
 
 export type CreateMeetingTypeResponse = CreateMeetingTypeResponses[keyof CreateMeetingTypeResponses];
+
+export type GetAvailabilityData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/meeting-types/{id}/availability';
+};
+
+export type GetAvailabilityErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: ApiError;
+    /**
+     * Server error
+     */
+    500: ApiError;
+};
+
+export type GetAvailabilityError = GetAvailabilityErrors[keyof GetAvailabilityErrors];
+
+export type GetAvailabilityResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: AvailabilityResponse;
+};
+
+export type GetAvailabilityResponse = GetAvailabilityResponses[keyof GetAvailabilityResponses];
