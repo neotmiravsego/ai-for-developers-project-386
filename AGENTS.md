@@ -49,7 +49,16 @@
 - Закреплённые версии не обновлять без блокера. `golangci-lint` — бинарник из mise; `go run ...@v2.16.0` тянет Go ≥1.26. SQLite и oapi-codegen обновляются только согласованно с Go.
 - CORS нет: фронтенд обращается только по относительному `/api`.
 - Не использовать рабочую БД в тестах, не останавливать пользовательские серверы, не добавлять production-демоданные или служебные HTTP-эндпоинты.
-- Release-please настраивается отдельным тикетом, не в #18.
+
+## Релизы
+
+- Единая версия приложения управляется release-please в manifest-режиме: один пакет `.`, один корневой `CHANGELOG.md`, один тег `vX.Y.Z` и один GitHub Release. Первая версия — `0.1.0`, первый тег — `v0.1.0`. Независимых версий компонентов, `version.txt` и корневого `package.json` нет.
+- SemVer: `feat` → minor, `fix` → patch, `!`/`BREAKING CHANGE:` → major; `docs`, `chore`, `refactor`, `test`, `ci` сами по себе релиз не создают. Интеграционную ветку объединяют в `main` без squash и без переписывания истории. `bootstrap-sha` включает в первый релиз #18 и исключает более раннюю историю.
+- `.github/workflows/release-please.yml` работает по `push` в `main` с встроенным `GITHUB_TOKEN`. Владелец предварительно включает **Allow GitHub Actions to create and approve pull requests** в Settings → Actions → General. PAT, новые секреты, auto-merge, деплой и публикация пакетов запрещены.
+- Обычные PR и Release PR проходят одинаковый полный `mise run check`. Для запусков от `GITHUB_TOKEN` со статусом **approval-required** владелец с правом write одобряет проверки актуальной ревизии и повторяет это после обновления Release PR.
+- Владелец проверяет Release PR: версию `0.1.0`, CHANGELOG от #18 без истории до `bootstrap-sha`, manifest, `frontend/package.json` и оба значения версии в `frontend/package-lock.json`, затем `npm ci`, форматирование и полный check.
+- `CHANGELOG.md`, тег и GitHub Release вручную не создавать. После отдельного подтверждения публикации владелец вручную выполняет **merge Release PR**, затем проверяет тег **`v0.1.0`** и **GitHub Release**. Отсутствие Release PR до merge общей ветки в `main` и отсутствие подтверждения публикации не блокируют остальные тикеты.
+- Релизный процесс не изменяет TypeSpec, OpenAPI, SDK, Go-артефакты, `backend/go.mod` или версии инструментов и не должен нарушать `contract:check`.
 
 ## Agent skills
 

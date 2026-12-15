@@ -135,7 +135,24 @@ Frontend использует сгенерированную `listMeetingTypes` 
 
 ## CI
 
-`.github/workflows/checks.yml` устанавливает инструменты через mise, ставит Linux-зависимости Chromium и запускает тот же `mise run check`. Trace и screenshots E2E загружаются как артефакты только при падении. `.github/workflows/hexlet-check.yml` не изменяется. Release-please в этом тикете не настраивается.
+`.github/workflows/checks.yml` запускается для `push` в `main` и `pull_request` в `main`: обычные PR и Release PR проходят одинаковый полный `mise run check`. Workflow устанавливает инструменты через mise, ставит Linux-зависимости Chromium; trace и screenshots E2E загружаются как артефакты только при падении. `.github/workflows/hexlet-check.yml` не изменяется.
+
+## Релизы
+
+Приложение имеет единую версию: один корневой пакет `.` в manifest-режиме release-please, один корневой `CHANGELOG.md`, один тег `vX.Y.Z` и один GitHub Release. Независимых версий `backend/`, `frontend/`, `contract/` и `e2e/` нет. Первая версия — `0.1.0`, первый тег — `v0.1.0`. Версия приложения не меняет API-контракт и не требует регенерации его артефактов.
+
+Используются SemVer и Conventional Commits: `feat` увеличивает minor, `fix` — patch, breaking-изменение через `!` или `BREAKING CHANGE:` — major; `docs`, `chore`, `refactor`, `test` и `ci` сами по себе релиз не создают. Общую интеграционную ветку объединяют в `main` без squash и без переписывания истории, сохраняя отдельные коммиты и ссылки `(#NN)`. `bootstrap-sha` ограничивает первый CHANGELOG историей после родителя первого коммита #18, включая сам #18.
+
+`release-please` запускается только после `push` в `main` и использует встроенный `GITHUB_TOKEN`. Он создаёт и обновляет Release PR, версии в `frontend/package.json` и оба значения версии в `frontend/package-lock.json`, а после merge Release PR — тег и GitHub Release. `CHANGELOG.md`, manifest, теги и релизы вручную не создаются. PAT, новые секреты, auto-merge Release PR, деплой и публикация пакетов не настраиваются.
+
+### Действия владельца
+
+1. В **Settings → Actions → General** включить **Allow GitHub Actions to create and approve pull requests**. Это обязательная предпосылка создания Release PR через `GITHUB_TOKEN`.
+2. После merge общей интеграционной ветки в `main` без squash дождаться Release PR. До этого момента его отсутствие ожидаемо и не блокирует разработку.
+3. Для запусков от `GITHUB_TOKEN` со статусом **approval-required** владелец с правом write одобряет запуск проверок. После каждого обновления Release PR повторно проверить и одобрить запуск именно для актуальной ревизии; перед merge должен пройти полный `mise run check`.
+4. Проверить версию `0.1.0`, состав и diff Release PR: CHANGELOG содержит #18 и последующие релевантные изменения без истории до `bootstrap-sha`; обновлены manifest, `frontend/package.json`, `$.version` и `$.packages[''].version` в `frontend/package-lock.json`. Проверить `npm ci`, форматирование и полный `mise run check`.
+5. Публикацию подтвердить отдельным ручным решением. Только после этого вручную выполнить **merge Release PR**; auto-merge не используется.
+6. После merge проверить появление тега **`v0.1.0`** и соответствующего **GitHub Release**. До такого подтверждения владельца публикация не выполняется и не блокирует остальные функциональные тикеты.
 
 ## Коммиты
 
