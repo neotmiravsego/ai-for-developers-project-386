@@ -29,6 +29,28 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	var static *os.Root
+	if dir, enabled := os.LookupEnv("STATIC_DIR"); enabled {
+		static, err = os.OpenRoot(dir)
+		if err != nil {
+			return fmt.Errorf("open STATIC_DIR: %w", err)
+		}
+		defer func() {
+			if err := static.Close(); err != nil {
+				log.Printf("close STATIC_DIR: %v", err)
+			}
+		}()
+		if info, err := static.Stat("index.html"); err != nil || !info.Mode().IsRegular() {
+			return fmt.Errorf("STATIC_DIR must contain index.html")
+		}
+		index, err := static.Open("index.html")
+		if err != nil {
+			return fmt.Errorf("open STATIC_DIR/index.html for reading: %w", err)
+		}
+		if err := index.Close(); err != nil {
+			return fmt.Errorf("close STATIC_DIR/index.html: %w", err)
+		}
+	}
 	db, err := storage.OpenSQLite(path)
 	if err != nil {
 		return fmt.Errorf("initialize database: %w", err)
@@ -39,7 +61,7 @@ func run() error {
 		}
 	}()
 
-	handler := httpapi.NewRouter(storage.NewMeetingTypeStore(db), storage.NewBookingStore(db), schedule, time.Now)
+	handler := httpapi.NewRouter(storage.NewMeetingTypeStore(db), storage.NewBookingStore(db), schedule, time.Now, static)
 	addr := ":" + port()
 	log.Printf("backend listening on http://localhost%s", addr)
 	return http.ListenAndServe(addr, handler)
