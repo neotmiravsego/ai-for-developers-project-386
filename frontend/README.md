@@ -1,32 +1,25 @@
-# React + TypeScript + Vite
+# Frontend «Календарь звонков»
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite. Общие команды запускаются из корня репозитория через mise и описаны в [корневом README](../README.md).
 
-Currently, two official plugins are available:
+- `/` — лендинг без API-вызовов;
+- `/book` — каталог типов встреч через сгенерированный SDK;
+- `/book/:typeId` — доступность типа на 14 дат, выбор и подтверждение слота, результат бронирования;
+- `/owner` — создание типов встреч, каталог, предстоящие и прошедшие записи;
+- остальные адреса — 404.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+`src/api/generated/` генерируется командой `mise run generate` и не редактируется вручную. Рукописная интеграция ограничена `src/api/runtime.ts` и `src/api/client.ts`; ручные DTO и прямые HTTP-клиенты не используются.
 
-## React Compiler
+## Операции API
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| SDK | HTTP | Назначение |
+| --- | --- | --- |
+| `getHealth` | `GET /api/health` | Проверка backend; страницы её не вызывают |
+| `listMeetingTypes` | `GET /api/meeting-types` | Каталог и данные выбранного типа |
+| `createMeetingType` | `POST /api/meeting-types` | Создание типа на `/owner` |
+| `getAvailability` | `GET /api/meeting-types/{id}/availability` | Свободные слоты на `/book/:typeId` |
+| `createBooking` | `POST /api/bookings` | Подтверждение записи на `/book/:typeId` |
+| `listUpcomingBookings` | `GET /api/bookings` | Предстоящие и идущие записи на `/owner` |
+| `listPastBookings` | `GET /api/bookings/past` | История с курсорной пагинацией на `/owner` |
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Время показывается в поясе владельца, без пересчёта в пояс устройства.

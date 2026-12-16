@@ -3,15 +3,30 @@ name: checks
 on:
   push:
     branches:
-      - '**'
+      - main
+  pull_request:
+    branches:
+      - main
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
       - uses: jdx/mise-action@v5
 
+      - name: Install Chromium system dependencies
+        run: cd e2e && npx playwright install-deps chromium
+
       - name: Run checks
         run: mise run check
+
+      - name: Upload E2E diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-diagnostics
+          path: e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 7

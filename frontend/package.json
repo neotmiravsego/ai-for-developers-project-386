@@ -8,8 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "lint:fix": "oxlint --fix",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "prettier --write . && cd ../e2e && ../frontend/node_modules/.bin/prettier --config ../frontend/.prettierrc.json --write .",
+    "format:check": "prettier --check . && cd ../e2e && ../frontend/node_modules/.bin/prettier --config ../frontend/.prettierrc.json --check .",
     "preview": "vite preview"
   },
   "dependencies": {
