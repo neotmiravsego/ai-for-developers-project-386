@@ -4,6 +4,8 @@
 
 ## Команды
 
+- Из корня: `docker build -t calendar-calls:local .`, затем `docker run --rm -p 127.0.0.1:8080:8080 calendar-calls:local`. Для сохранения SQLite добавьте `-v calendar-data:/data` перед именем образа; для тестов используйте отдельный volume.
+
 - `mise install` — Go 1.24.13, Node 22.24.0, golangci-lint 2.16.0 и зависимости (postinstall-хук).
 - `mise run install` — зависимости backend/frontend/contract/e2e и Chromium.
 - `mise run generate` — TypeSpec → OpenAPI 3.0.0 → TypeScript SDK + Go-артефакты.
@@ -29,7 +31,7 @@
 ## Устройство
 
 - `backend/cmd/server/main.go` — entrypoint: `PORT` (по умолчанию 8080), `DB_PATH` (по умолчанию `data/calendar.db`), открытие SQLite и сборка приложения.
-- `backend/internal/httpapi/router.go` — `NewRouter(meetingTypes, bookings, schedule, now) http.Handler`, единственная точка сборки маршрутизации и внешней JSON-обёртки; `nil` clock означает `time.Now`.
+- `backend/internal/httpapi/router.go` — `NewRouter(meetingTypes, bookings, schedule, now, frontend ...*os.Root) http.Handler`, единая точка сборки; `nil` clock означает `time.Now`. Без `STATIC_DIR` работает только JSON API и отдельный Vite. В Docker `STATIC_DIR=/app/dist` (сборка Vite с читаемым `index.html`), `DB_PATH=/data/calendar.db` вне статики. `static.go` исключает `/api` и `/api/*` из SPA fallback.
 - `backend/internal/domain/` — доменные типы и интерфейсы, независимые от HTTP/SQLite/сгенерированного кода; `availability.go` содержит окно 14 дат, сетку слотов, DST-разрешение и предикат пересечения.
 - `backend/internal/storage/` — SQLite `modernc.org/sqlite` v1.46.0; схема применяется идемпотентно, включает `meeting_types` и `bookings` с FK и составными индексами, рабочих демоданных нет.
 - `backend/cmd/testfixture` — отдельный Go-helper только для явно переданной тестовой БД; production HTTP-эндпоинтов для фикстур нет.

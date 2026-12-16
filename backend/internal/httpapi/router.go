@@ -3,6 +3,7 @@ package httpapi
 
 import (
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/neotmiravsego/ai-for-developers-project-386/backend/internal/api"
@@ -15,6 +16,7 @@ func NewRouter(
 	bookings domain.BookingRepository,
 	schedule domain.Schedule,
 	now func() time.Time,
+	frontend ...*os.Root,
 ) http.Handler {
 	if now == nil {
 		now = time.Now
@@ -34,5 +36,9 @@ func NewRouter(
 		BaseRouter:       mux,
 		ErrorHandlerFunc: handleQueryBindingError,
 	})
-	return withHTTPContract(withJSONObjectBody(generated))
+	handler := withHTTPContract(withJSONObjectBody(generated))
+	if len(frontend) > 0 && frontend[0] != nil {
+		return withFrontend(handler, frontend[0])
+	}
+	return handler
 }
