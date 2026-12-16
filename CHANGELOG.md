@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0](https://github.com/neotmiravsego/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-16)
+
+
+### Features
+
+* **docker:** package application in a multi-stage Docker image ([#29](https://github.com/neotmiravsego/ai-for-developers-project-386/issues/29)) ([334dd13](https://github.com/neotmiravsego/ai-for-developers-project-386/commit/334dd13bc939108b0050fd388dbcc652a4658f88))
+* **docker:** package Go and React for Render ([#29](https://github.com/neotmiravsego/ai-for-developers-project-386/issues/29)) ([9e53de0](https://github.com/neotmiravsego/ai-for-developers-project-386/commit/9e53de0e2dee0bb40ded2121f06debe606342342))
+* **server:** serve production frontend and preserve API routing ([#29](https://github.com/neotmiravsego/ai-for-developers-project-386/issues/29)) ([042e808](https://github.com/neotmiravsego/ai-for-developers-project-386/commit/042e808ad89fb023de0bcabbd26a7bdfd499333d))
+
 ## 0.1.0 (2026-12-16)
 
 
