@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/neotmiravsego/ai-for-developers-project-386/compare/v0.2.0...v0.2.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **review:** собрать файлы head, спецификацию и ссылки из коммитов ([#45](https://github.com/neotmiravsego/ai-for-developers-project-386/issues/45)) ([fe3ca5f](https://github.com/neotmiravsego/ai-for-developers-project-386/commit/fe3ca5f8ae5698c3ee28f93d90d12ab8ae59c2f6))
+
 ## [0.2.0](https://github.com/neotmiravsego/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-16)
 
 
