@@ -35,6 +35,20 @@ test.describe('owner meeting type creation', () => {
     await expect(page.getByText('30 минут')).toBeVisible()
   })
 
+  test('describes the allowed duration range before submission', async ({
+    page,
+  }) => {
+    await page.goto('/owner')
+
+    const duration = page.getByLabel('Длительность, минут')
+    await expect(
+      page.getByText('От 15 до 480 минут с шагом 15 минут.'),
+    ).toBeVisible()
+    await expect(duration).toHaveAccessibleDescription(
+      'От 15 до 480 минут с шагом 15 минут.',
+    )
+  })
+
   test('accepts padded text at the Unicode code-point limits', async ({
     page,
   }) => {
