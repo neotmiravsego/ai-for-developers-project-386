@@ -69,6 +69,7 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /.github/opencode/
+            /.github/pull_request_template.md
             /.agents/skills/
             /AGENTS.md
             /README.md
@@ -116,7 +117,7 @@ jobs:
               {"action":"edit","resource":"frontend/src/pages/*.tsx","effect":"allow"},
               {"action":"edit","resource":"e2e/tests/*.spec.ts","effect":"allow"}
             ]' <<< "$OPENCODE_CONFIG_CONTENT")
-            task="Implement the UI fix described by the issue. Use the patch tool to edit existing files in frontend/src/pages/*.tsx and e2e/tests/*.spec.ts, including a regression test. Make minimal changes. Do not run commands. The workflow handles git, PR and CI. Summarize actual edits."
+            task="Implement the UI fix described by the issue. Use the patch tool to edit existing files in frontend/src/pages/*.tsx and e2e/tests/*.spec.ts, including a regression test. Make minimal changes. Do not run commands. Read .github/pull_request_template.md. Return four sections with these exact headings on their own lines: ## Изменения, ## Сценарии, ## Риск, ## Способ отката. Describe actual edits, main and adjacent scenarios, impact, recovery check and data implications. Workflow supplies SHA, git, PR and CI results."
           fi
           if [ "$PR" = true ] && [ "$FIX" = true ]; then
             task="Apply only the owner's request to this PR using patch. Edit only existing frontend/src/pages/*.tsx or e2e/tests/*.spec.ts as needed. For test-only requests change only tests. Do not run commands. Summarize actual edits."
@@ -160,6 +161,9 @@ jobs:
           test -z "$(git diff --cached --summary)"
           git -c user.name=opencode-agent -c user.email=opencode-agent@users.noreply.github.com \
             commit -m "fix(ui): исправить интерфейс по обращению (#$NUMBER)"
+          awk -v issue="$NUMBER" -v sha="$(git rev-parse HEAD)" -f .github/opencode/pr-body.awk \
+            "$RUNNER_TEMP/answer.txt" .github/pull_request_template.md > "$RUNNER_TEMP/pr.md"
+          test -s "$RUNNER_TEMP/pr.md"
 
       - name: Publish new branch and open PR for human review
         if: steps.access.outputs.fix == 'true'
@@ -172,12 +176,6 @@ jobs:
           branch="opencode/issue-$NUMBER-$GITHUB_RUN_ID"
           git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
             push origin "HEAD:refs/heads/$branch"
-          {
-            printf 'Closes #%s\n\n## Изменения\n' "$NUMBER"
-            sed 's/^/    /' "$RUNNER_TEMP/answer.txt"
-            printf '\n## Проверки\nОжидается mise run check в CI этого PR.\n'
-            printf '\n## Риск и откат\nПроверить поведение формы. Откат — revert коммита исправления.\n'
-          } > "$RUNNER_TEMP/pr.md"
           gh pr create --base "$BASE" --head "$branch" \
             --title "fix(ui): $(jq -r '.issue.title[:160]' "$GITHUB_EVENT_PATH") (#$NUMBER)" \
             --body-file "$RUNNER_TEMP/pr.md" > "$RUNNER_TEMP/pr-url"
