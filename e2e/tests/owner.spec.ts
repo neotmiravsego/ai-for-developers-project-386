@@ -41,6 +41,7 @@ test.describe('owner meeting type creation', () => {
     await page.goto('/owner')
 
     const duration = page.getByLabel('Длительность, минут')
+    await duration.fill('20')
     await expect(
       page.getByText('От 15 до 480 минут с шагом 15 минут.'),
     ).toBeVisible()
