@@ -49,6 +49,43 @@ test.describe('owner meeting type creation', () => {
     )
   })
 
+  test('shows the duration hint together with a server 422 error', async ({
+    page,
+  }) => {
+    const hint = 'От 15 до 480 минут с шагом 15 минут.'
+    const serverError =
+      'Длительность должна быть от 15 до 480 минут, кратна 15 и помещаться в рабочий день'
+
+    await page.route('**/api/meeting-types', async (route) => {
+      if (route.request().method() === 'POST') {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            code: 'validation_failed',
+            message: 'Ошибка валидации',
+            fields: { durationMinutes: serverError },
+          }),
+        })
+        return
+      }
+      await route.continue()
+    })
+
+    await page.goto('/owner')
+    await page.getByLabel('Идентификатор').fill('intro')
+    await page.getByLabel('Название').fill('Знакомство')
+    await page.getByLabel('Длительность, минут').fill('30')
+    await page.getByRole('button', { name: 'Создать тип встречи' }).click()
+
+    await expect(page.getByText(hint, { exact: true })).toBeVisible()
+    await expect(page.getByText(serverError, { exact: true })).toBeVisible()
+    const duration = page.getByLabel('Длительность, минут')
+    await expect(duration).toHaveAccessibleDescription(
+      new RegExp(`${hint.replaceAll('.', '\\.')}[\\s\\S]*${serverError}`),
+    )
+  })
+
   test('accepts padded text at the Unicode code-point limits', async ({
     page,
   }) => {
