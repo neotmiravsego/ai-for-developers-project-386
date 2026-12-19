@@ -10,6 +10,16 @@
 
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
 
+## GitHub Actions
+
+В [Actions](https://github.com/neotmiravsego/ai-for-developers-project-386/actions) доступны журналы запусков:
+
+- `checks` проверяет PR в `main` и push в `main` командой `mise run check`, включая `mise run lint:workflows` (jactionlint 2.7.2, профиль `default`, ShellCheck 0.11.0).
+- `hexlet-check` запускается при отправке веток и тегов. `release-please` готовит релиз при push в `main`.
+- [OpenCode](https://github.com/neotmiravsego/ai-for-developers-project-386/actions/workflows/opencode.yml) отвечает на новый комментарий в issue, PR или к строке diff (`issue_comment`, `pull_request_review_comment`). Начните комментарий с `/oc explain this issue` или `/opencode объясни эту задачу`. Нужны права записи. Боты и PR из форков исключены.
+
+OpenCode CLI 2.6.4 использует DeepSeek V4.1 Flash 1214 Free (`opencode/deepseek-v4.1-flash-free`, секрет `OPENCODE_API_KEY`). Модель получает вопрос, заголовок, описание и при наличии фрагмент diff, может читать исходники основной ветки. Ответ публикует `github-actions[bot]` через `GITHUB_TOKEN`. Режим анализа не использует `AGENT_GITHUB_TOKEN`, предназначенный для отправки веток и создания PR. Запуски по одному номеру выполняются последовательно; лимит задания 15 минут, вызова модели — 420 секунд.
+
 ## Стек
 
 - Go 1.24.13 и стандартный `net/http`, модуль — `backend/`.
