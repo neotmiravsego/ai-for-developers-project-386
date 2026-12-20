@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.1](https://github.com/neotmiravsego/ai-for-developers-project-386/compare/v0.2.0...v0.2.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **ci:** сохранять неполный аудит до завершения с ошибкой ([#53](https://github.com/neotmiravsego/ai-for-developers-project-386/issues/53)) ([02e9a03](https://github.com/neotmiravsego/ai-for-developers-project-386/commit/02e9a03319b2ee67519b6ec88dc81ac82300b52e))
+* **review:** собрать файлы head, спецификацию и ссылки из коммитов ([#45](https://github.com/neotmiravsego/ai-for-developers-project-386/issues/45)) ([fe3ca5f](https://github.com/neotmiravsego/ai-for-developers-project-386/commit/fe3ca5f8ae5698c3ee28f93d90d12ab8ae59c2f6))
+* **ui:** исправить интерфейс по обращению ([#37](https://github.com/neotmiravsego/ai-for-developers-project-386/issues/37)) ([38bfb87](https://github.com/neotmiravsego/ai-for-developers-project-386/commit/38bfb875d17b1ed87d30e7e4c9e27d179f2e6df0))
+* **ui:** На /owner поле длительности не сообщает допустимый диапазон и шаг до отправки ([#37](https://github.com/neotmiravsego/ai-for-developers-project-386/issues/37)) ([09dafbd](https://github.com/neotmiravsego/ai-for-developers-project-386/commit/09dafbd38be78dfb69954bacc42b35787d42b9ca))
+
 ## [0.2.0](https://github.com/neotmiravsego/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-16)
 
 
