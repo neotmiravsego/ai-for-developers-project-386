@@ -208,11 +208,14 @@ function OwnerPage() {
               aria-invalid={fieldErrors.durationMinutes ? true : undefined}
               aria-describedby={
                 fieldErrors.durationMinutes
-                  ? 'meeting-type-duration-error'
-                  : undefined
+                  ? 'meeting-type-duration-hint meeting-type-duration-error'
+                  : 'meeting-type-duration-hint'
               }
               disabled={submitting}
             />
+            <p className="field-hint" id="meeting-type-duration-hint">
+              От 15 до 480 минут с шагом 15 минут.
+            </p>
             {fieldErrors.durationMinutes && (
               <p className="field-error" id="meeting-type-duration-error">
                 {fieldErrors.durationMinutes}
