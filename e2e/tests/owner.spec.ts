@@ -41,13 +41,15 @@ test.describe('owner meeting type creation', () => {
     await page.goto('/owner')
 
     const duration = page.getByLabel('Длительность, минут')
+    const hint = 'От 15 до 480 минут с шагом 15 минут.'
+
+    await expect(page.getByText(hint)).toBeVisible()
+    await expect(duration).toHaveAccessibleDescription(hint)
+
     await duration.fill('20')
-    await expect(
-      page.getByText('От 15 до 480 минут с шагом 15 минут.'),
-    ).toBeVisible()
-    await expect(duration).toHaveAccessibleDescription(
-      'От 15 до 480 минут с шагом 15 минут.',
-    )
+
+    await expect(page.getByText(hint)).toBeVisible()
+    await expect(duration).toHaveAccessibleDescription(hint)
   })
 
   test('shows the duration hint together with a server 422 error', async ({
