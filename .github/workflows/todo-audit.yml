@@ -54,6 +54,7 @@ jobs:
             > "$RUNNER_TEMP/audit/issues.jsonl"
 
       - name: Audit with read-only OpenCode
+        id: report
         working-directory: ${{ runner.temp }}/audit
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
@@ -81,15 +82,20 @@ jobs:
           jq -ser 'if any(.[]; .type == "error") then error("Audit failed")
             else map(select(.type == "text") | .part.text) | last | select(test("\\S")) end' \
             "$RUNNER_TEMP/events.jsonl" > "$RUNNER_TEMP/answer.md"
-          if grep -q 'INCOMPLETE' "$RUNNER_TEMP/answer.md"; then exit 1; fi
-          if grep -Fxq 'Совпадений: 0' candidates.txt; then
-            grep -Fq 'Подтверждённых TODO/FIXME не обнаружено' "$RUNNER_TEMP/answer.md"
+          status=complete
+          if head -n 1 "$RUNNER_TEMP/answer.md" | grep -Eq '^[[:space:]]*INCOMPLETE\b'; then
+            status=incomplete
+          elif grep -Fxq 'Совпадений: 0' candidates.txt &&
+            ! grep -Fq 'Подтверждённых TODO/FIXME не обнаружено' "$RUNNER_TEMP/answer.md"; then
+            status=incomplete
+            echo 'Нет обязательного подтверждения нулевого результата.' >> "$RUNNER_TEMP/answer.md"
           fi
+          echo "status=$status" >> "$GITHUB_OUTPUT"
           date_utc=$(date -u +%FT%TZ)
           jq -n --arg sha "$GITHUB_SHA" --arg date "$date_utc" --arg run "$GITHUB_RUN_ID" \
-            '{sha:$sha,date:$date,run:$run}' > "$RUNNER_TEMP/reports/metadata.json"
+            --arg status "$status" '{sha:$sha,date:$date,run:$run,status:$status}' > "$RUNNER_TEMP/reports/metadata.json"
           {
-            printf '# Аудит TODO/FIXME\n\n%s · SHA: %s\n\n' "$date_utc" "$GITHUB_SHA"
+            printf '# Аудит TODO/FIXME (%s)\n\n%s · SHA: %s\n\n' "$status" "$date_utc" "$GITHUB_SHA"
             cat "$RUNNER_TEMP/answer.md"
           } > "$RUNNER_TEMP/reports/todo-audit.md"
           cat "$RUNNER_TEMP/reports/todo-audit.md" >> "$GITHUB_STEP_SUMMARY"
@@ -108,3 +114,9 @@ jobs:
           path: ${{ runner.temp }}/reports/
           if-no-files-found: error
           retention-days: 30
+
+      - name: Reject incomplete audit after publishing diagnostics
+        if: steps.report.outputs.status == 'incomplete'
+        run: |
+          echo 'Аудит неполный. Причина указана в отчёте.'
+          exit 1
